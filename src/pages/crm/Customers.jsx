@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Trash2, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react';
+import { Search, Trash2, ChevronLeft, ChevronRight, UserPlus, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import Loader from '../../components/common/Loader';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import SourceBadge from '../../components/crm/SourceBadge';
 import StudentFormModal from '../../components/crm/StudentFormModal';
+import StudentMigrationModal from '../../components/users/StudentMigrationModal';
 import customerService from '../../services/customerService';
 import { useAuth } from '../../context/AuthContext';
 
@@ -19,6 +20,7 @@ export default function Customers() {
   const [meta, setMeta] = useState({ totalPages: 1, total: 0 });
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [migrationModalOpen, setMigrationModalOpen] = useState(false);
 
   const loadCustomers = useCallback(async () => {
     setLoading(true);
@@ -61,10 +63,20 @@ export default function Customers() {
         <div className="flex items-center gap-3">
           <p className="hidden text-sm text-ink/50 sm:block">New students can also come from a converted lead.</p>
           {hasPermission('crm:customers:create') && (
-            <button className="btn-primary flex items-center gap-2" onClick={() => setAddOpen(true)}>
-              <UserPlus className="h-4 w-4" />
-              Add student
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 transition"
+                onClick={() => setMigrationModalOpen(true)}
+              >
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                Migrate Students
+              </button>
+              <button className="btn-primary flex items-center gap-2" onClick={() => setAddOpen(true)}>
+                <UserPlus className="h-4 w-4" />
+                Add student
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -148,6 +160,16 @@ export default function Customers() {
         onClose={() => setAddOpen(false)}
         onSaved={() => { setAddOpen(false); loadCustomers(); }}
       />
+
+      {migrationModalOpen && (
+        <StudentMigrationModal
+          onClose={() => setMigrationModalOpen(false)}
+          onSuccess={() => {
+            setMigrationModalOpen(false);
+            loadCustomers();
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 }
