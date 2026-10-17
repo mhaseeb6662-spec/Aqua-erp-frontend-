@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Mail, Phone, Plus, MessageSquarePlus, Link2 } from 'lucide-react';
+import { ArrowLeft, Mail, Phone, Plus, MessageSquarePlus, Link2, Pencil } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import Loader from '../../components/common/Loader';
@@ -11,6 +11,7 @@ import ActivityTimeline from '../../components/crm/ActivityTimeline';
 import LogInteractionModal from '../../components/crm/LogInteractionModal';
 import PaymentLinkModal from '../../components/crm/PaymentLinkModal';
 import PaymentLinksList from '../../components/crm/PaymentLinksList';
+import StudentFormModal from '../../components/crm/StudentFormModal';
 import customerService from '../../services/customerService';
 import followUpService from '../../services/followUpService';
 import activityService from '../../services/activityService';
@@ -33,6 +34,7 @@ export default function CustomerDetail() {
   const [editingFollowUp, setEditingFollowUp] = useState(null);
   const [logOpen, setLogOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,9 +63,17 @@ export default function CustomerDetail() {
 
   return (
     <DashboardLayout title="Student profile">
-      <button onClick={() => navigate('/customers')} className="mb-5 flex items-center gap-1.5 text-sm font-medium text-ink/50 hover:text-tide">
-        <ArrowLeft className="h-4 w-4" /> Back to students
-      </button>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <button onClick={() => navigate('/customers')} className="flex items-center gap-1.5 text-sm font-medium text-ink/50 hover:text-tide">
+          <ArrowLeft className="h-4 w-4" /> Back to students
+        </button>
+        <button
+          onClick={() => setEditOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 transition"
+        >
+          <Pencil className="h-3.5 w-3.5 text-tide" /> Edit Student Details
+        </button>
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-1">
@@ -236,6 +246,16 @@ export default function CustomerDetail() {
         onClose={() => setPaymentOpen(false)}
         onSaved={() => { setPaymentOpen(false); load(); }}
         customerId={id}
+      />
+      <StudentFormModal
+        open={editOpen}
+        student={customer}
+        onClose={() => setEditOpen(false)}
+        onSaved={(updated) => {
+          setEditOpen(false);
+          setCustomer(updated);
+          load();
+        }}
       />
     </DashboardLayout>
   );

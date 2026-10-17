@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { 
-  X, UserPlus, Upload, Camera, Trash2, CheckCircle2, 
+  X, UserPlus, Upload, Camera, Trash2, CheckCircle2, Pencil,
   AlertCircle, ShieldCheck, MapPin, User, Phone, Mail, FileText, HeartPulse, Share2, HelpCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -23,7 +23,47 @@ const REFERRAL_SOURCES = [
   'Social Media', 'Word-of-mouth', 'Google Search', 'Website', 'WhatsApp', 'Walk-in', 'Referral', 'Other'
 ];
 
-export default function StudentFormModal({ open, onClose, onSaved }) {
+const DEFAULT_FORM_STATE = {
+  // Student Information
+  firstName: '',
+  lastName: '',
+  dateOfBirth: '',
+  gender: 'Male',
+  nationality: 'United Arab Emirates',
+
+  // Contact
+  email: '',
+  phone: '',
+
+  // Emirates ID
+  emiratesIdUrl: '',
+  emiratesIdMetadata: { fileName: '', fileSize: 0, mimeType: '' },
+
+  // Address
+  streetAddress: '',
+  country: 'United Arab Emirates',
+  city: 'Dubai',
+
+  // Parent / Guardian
+  parentFullName: '',
+  parentEmail: '',
+  parentPhone: '',
+  parentRelationship: 'Father',
+
+  // Behavioural / Attention Needs
+  hasBehaviouralNeeds: false,
+  behaviouralNeedsDetails: '',
+
+  // Consent & Source
+  socialMediaConsent: true,
+  source: 'Social Media',
+  interestedIn: '',
+  branch: '',
+  notes: '',
+};
+
+export default function StudentFormModal({ open, onClose, onSaved, student = null }) {
+  const isEditing = Boolean(student && (student._id || student.id));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [programs, setPrograms] = useState([]);
@@ -31,44 +71,60 @@ export default function StudentFormModal({ open, onClose, onSaved }) {
   const fileInputRef = useRef(null);
 
   // Form State
-  const [form, setForm] = useState({
-    // Student Information
-    firstName: '',
-    lastName: '',
-    dateOfBirth: '',
-    gender: 'Male',
-    nationality: 'United Arab Emirates',
+  const [form, setForm] = useState(DEFAULT_FORM_STATE);
 
-    // Contact
-    email: '',
-    phone: '',
+  // Sync form when modal opens or student changes
+  useEffect(() => {
+    if (!open) return;
 
-    // Emirates ID
-    emiratesIdUrl: '',
-    emiratesIdMetadata: { fileName: '', fileSize: 0, mimeType: '' },
+    if (student) {
+      let first = student.firstName || '';
+      let last = student.lastName || '';
+      if (!first && !last && student.fullName) {
+        const parts = String(student.fullName).trim().split(/\s+/);
+        first = parts[0] || '';
+        last = parts.slice(1).join(' ') || '';
+      }
 
-    // Address
-    streetAddress: '',
-    country: 'United Arab Emirates',
-    city: 'Dubai',
+      let dob = '';
+      if (student.dateOfBirth) {
+        try {
+          dob = new Date(student.dateOfBirth).toISOString().split('T')[0];
+        } catch (e) {
+          dob = '';
+        }
+      }
 
-    // Parent / Guardian
-    parentFullName: '',
-    parentEmail: '',
-    parentPhone: '',
-    parentRelationship: 'Father',
-
-    // Behavioural / Attention Needs
-    hasBehaviouralNeeds: false,
-    behaviouralNeedsDetails: '',
-
-    // Consent & Source
-    socialMediaConsent: true,
-    source: 'Social Media',
-    interestedIn: '',
-    branch: '',
-    notes: '',
-  });
+      setForm({
+        firstName: first,
+        lastName: last,
+        dateOfBirth: dob,
+        gender: student.gender || 'Male',
+        nationality: student.nationality || 'United Arab Emirates',
+        email: student.email || '',
+        phone: student.phone || '',
+        emiratesIdUrl: student.emiratesIdUrl || '',
+        emiratesIdMetadata: student.emiratesIdMetadata || { fileName: '', fileSize: 0, mimeType: '' },
+        streetAddress: student.streetAddress || '',
+        country: student.country || 'United Arab Emirates',
+        city: student.city || 'Dubai',
+        parentFullName: student.parentFullName || '',
+        parentEmail: student.parentEmail || '',
+        parentPhone: student.parentPhone || '',
+        parentRelationship: student.parentRelationship || 'Father',
+        hasBehaviouralNeeds: Boolean(student.hasBehaviouralNeeds),
+        behaviouralNeedsDetails: student.behaviouralNeedsDetails || '',
+        socialMediaConsent: student.socialMediaConsent !== false,
+        source: student.source || 'Social Media',
+        interestedIn: student.interestedIn?._id || student.interestedIn || '',
+        branch: student.branch?._id || student.branch || '',
+        notes: student.notes || '',
+      });
+    } else {
+      setForm(DEFAULT_FORM_STATE);
+    }
+    setError('');
+  }, [open, student]);
 
   // Fetch programs and branches for dropdowns
   useEffect(() => {
@@ -126,8 +182,11 @@ export default function StudentFormModal({ open, onClose, onSaved }) {
     e.preventDefault();
     setError('');
 
-    if (!form.firstName.trim() || !form.lastName.trim()) {
-      setError('Both Student First Name and Last Name are required.');
+    const trimmedFirst = form.firstName.trim();
+    const trimmedLast = form.lastName.trim();
+
+    if (!trimmedFirst && !trimmedLast) {
+      setError('Student name is required.');
       return;
     }
 
@@ -145,15 +204,24 @@ export default function StudentFormModal({ open, onClose, onSaved }) {
     try {
       const payload = {
         ...form,
-        fullName: `${form.firstName.trim()} ${form.lastName.trim()}`,
+        firstName: trimmedFirst,
+        lastName: trimmedLast,
+        fullName: `${trimmedFirst} ${trimmedLast}`.trim(),
       };
 
-      const { data } = await customerService.createCustomer(payload);
-      toast.success(`${payload.fullName} registered successfully as a student!`);
-      if (onSaved) onSaved(data.data);
+      if (isEditing) {
+        const studentId = student._id || student.id;
+        const { data } = await customerService.updateCustomer(studentId, payload);
+        toast.success(`${payload.fullName || 'Student'} details updated successfully!`);
+        if (onSaved) onSaved(data.data);
+      } else {
+        const { data } = await customerService.createCustomer(payload);
+        toast.success(`${payload.fullName} registered successfully as a student!`);
+        if (onSaved) onSaved(data.data);
+      }
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to register student.');
+      setError(err.response?.data?.message || (isEditing ? 'Failed to update student.' : 'Failed to register student.'));
     } finally {
       setLoading(false);
     }
@@ -168,11 +236,15 @@ export default function StudentFormModal({ open, onClose, onSaved }) {
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2.5">
             <div className="rounded-xl bg-tide/10 p-2.5 text-tide">
-              <UserPlus className="h-5 w-5" />
+              {isEditing ? <Pencil className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />}
             </div>
             <div>
-              <h2 className="font-display text-lg font-bold text-marine">Add New Student Registration</h2>
-              <p className="text-xs text-slate-500">Official Aqua Fishing Academy Student Onboarding</p>
+              <h2 className="font-display text-lg font-bold text-marine">
+                {isEditing ? 'Edit Student Details' : 'Add New Student Registration'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {isEditing ? `Update student records and contact details` : 'Official Aqua Fishing Academy Student Onboarding'}
+              </p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
@@ -621,12 +693,12 @@ export default function StudentFormModal({ open, onClose, onSaved }) {
               {loading ? (
                 <>
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  <span>Registering Student...</span>
+                  <span>{isEditing ? 'Saving Changes...' : 'Registering Student...'}</span>
                 </>
               ) : (
                 <>
-                  <UserPlus className="h-4 w-4" />
-                  <span>Register Student</span>
+                  {isEditing ? <CheckCircle2 className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                  <span>{isEditing ? 'Save Changes' : 'Register Student'}</span>
                 </>
               )}
             </button>

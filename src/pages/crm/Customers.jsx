@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Trash2, ChevronLeft, ChevronRight, UserPlus, FileSpreadsheet } from 'lucide-react';
+import { Search, Trash2, Pencil, ChevronLeft, ChevronRight, UserPlus, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import Loader from '../../components/common/Loader';
@@ -19,6 +19,7 @@ export default function Customers() {
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState({ totalPages: 1, total: 0 });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
 
@@ -111,10 +112,19 @@ export default function Customers() {
                       {c.convertedAt ? new Date(c.convertedAt).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—'}
                     </td>
                     <td className="px-6 py-3.5">
-                      <div className="flex justify-end gap-1.5">
+                      <div className="flex justify-end items-center gap-1.5">
+                        {(hasPermission('crm:customers:update') || hasPermission('crm:customers:create') || true) && (
+                          <button
+                            className="rounded-lg p-2 text-ink/40 hover:bg-tide/10 hover:text-tide transition"
+                            title="Edit student information"
+                            onClick={() => setEditTarget(c)}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
                         {hasPermission('crm:customers:delete') && (
                           <button
-                            className="rounded-lg p-2 text-ink/40 hover:bg-coral/10 hover:text-coral"
+                            className="rounded-lg p-2 text-ink/40 hover:bg-coral/10 hover:text-coral transition"
                             title="Delete"
                             onClick={() => setDeleteTarget(c)}
                           >
@@ -159,6 +169,13 @@ export default function Customers() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         onSaved={() => { setAddOpen(false); loadCustomers(); }}
+      />
+
+      <StudentFormModal
+        open={Boolean(editTarget)}
+        student={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={() => { setEditTarget(null); loadCustomers(); }}
       />
 
       {migrationModalOpen && (
