@@ -22,8 +22,68 @@ export default function FinancialReports() {
   // Filters
   const [selectedYear, setSelectedYear] = useState('2026');
   const [selectedBranch, setSelectedBranch] = useState('');
-  const [selectedQuarter, setSelectedQuarter] = useState('all'); // 'all' | 'q1' | 'q2' | 'q3' | 'q4'
+  const [selectedPeriod, setSelectedPeriod] = useState('all'); // 'all' | 'q1' | 'q2' | 'q3' | 'q4' | 'custom'
+  const [customStartDate, setCustomStartDate] = useState('2026-01-01');
+  const [customEndDate, setCustomEndDate] = useState(new Date().toISOString().split('T')[0]);
   const [showAllMonths, setShowAllMonths] = useState(true);
+
+  // Helper to determine active date range & human-readable label
+  const getPeriodRange = (year, period, customStart, customEnd) => {
+    if (period === 'q1') {
+      return { start: `${year}-01-01`, end: `${year}-03-31`, label: `Q1 ${year} (Jan – Mar)` };
+    }
+    if (period === 'q2') {
+      return { start: `${year}-04-01`, end: `${year}-06-30`, label: `Q2 ${year} (Apr – Jun)` };
+    }
+    if (period === 'q3') {
+      return { start: `${year}-07-01`, end: `${year}-09-30`, label: `Q3 ${year} (Jul – Sep)` };
+    }
+    if (period === 'q4') {
+      return { start: `${year}-10-01`, end: `${year}-12-31`, label: `Q4 ${year} (Oct – Dec)` };
+    }
+    if (period === 'custom') {
+      const sFormatted = customStart ? new Date(customStart).toLocaleDateString('en-AE', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+      const eFormatted = customEnd ? new Date(customEnd).toLocaleDateString('en-AE', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+      return {
+        start: customStart,
+        end: customEnd,
+        label: `Custom Period (${sFormatted || customStart} – ${eFormatted || customEnd})`,
+      };
+    }
+    return { start: `${year}-01-01`, end: `${year}-12-31`, label: `Full Year ${year}` };
+  };
+
+  const applyPreset = (presetKey) => {
+    const today = new Date();
+    const y = today.getFullYear();
+    const m = today.getMonth();
+
+    let start = '';
+    let end = today.toISOString().split('T')[0];
+
+    if (presetKey === 'today') {
+      start = end;
+    } else if (presetKey === 'this_month') {
+      start = new Date(Date.UTC(y, m, 1)).toISOString().split('T')[0];
+      end = new Date(Date.UTC(y, m + 1, 0)).toISOString().split('T')[0];
+    } else if (presetKey === 'last_month') {
+      start = new Date(Date.UTC(y, m - 1, 1)).toISOString().split('T')[0];
+      end = new Date(Date.UTC(y, m, 0)).toISOString().split('T')[0];
+    } else if (presetKey === 'last_30_days') {
+      const d = new Date();
+      d.setDate(d.getDate() - 30);
+      start = d.toISOString().split('T')[0];
+    } else if (presetKey === 'ytd') {
+      start = `${y}-01-01`;
+    }
+
+    setCustomStartDate(start);
+    setCustomEndDate(end);
+    setSelectedPeriod('custom');
+  };
+
+  const activeRange = getPeriodRange(selectedYear, selectedPeriod, customStartDate, customEndDate);
+  const periodLabel = activeRange.label;
 
   const fetchBranches = async () => {
     try {
@@ -37,9 +97,12 @@ export default function FinancialReports() {
   const fetchReports = async () => {
     setIsLoading(true);
     try {
+      const range = getPeriodRange(selectedYear, selectedPeriod, customStartDate, customEndDate);
       const params = {
         year: selectedYear,
         fullYear: 'true',
+        startDate: range.start,
+        endDate: range.end,
       };
       if (selectedBranch) params.branch = selectedBranch;
       const res = await financeService.getDashboardMetrics(params);
@@ -58,20 +121,12 @@ export default function FinancialReports() {
 
   useEffect(() => {
     fetchReports();
-  }, [selectedYear, selectedBranch]);
+  }, [selectedYear, selectedBranch, selectedPeriod, customStartDate, customEndDate]);
 
-  // Process Monthly Statement Data based on Quarter Filter
+  // Process Monthly Statement Data
   const allMonthlyData = metrics?.monthlyTrend || [];
-  const filteredQuarterData = allMonthlyData.filter((m) => {
-    if (selectedQuarter === 'q1') return m.monthIndex >= 1 && m.monthIndex <= 3;
-    if (selectedQuarter === 'q2') return m.monthIndex >= 4 && m.monthIndex <= 6;
-    if (selectedQuarter === 'q3') return m.monthIndex >= 7 && m.monthIndex <= 9;
-    if (selectedQuarter === 'q4') return m.monthIndex >= 10 && m.monthIndex <= 12;
-    return true;
-  });
-
-  const activeRows = filteredQuarterData.filter((r) => r.hasActivity);
-  const displayRows = showAllMonths || activeRows.length === 0 ? filteredQuarterData : activeRows;
+  const activeRows = allMonthlyData.filter((r) => r.hasActivity);
+  const displayRows = showAllMonths || activeRows.length === 0 ? allMonthlyData : activeRows;
 
   // Computed Totals for filtered view
   const summaryGross = displayRows.reduce((acc, r) => acc + (r.revenue || 0), 0);
@@ -106,10 +161,11 @@ export default function FinancialReports() {
   const handleExportCSV = () => {
     if (!metrics) return;
     let csvRows = [];
+    const safeFilenamePeriod = periodLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
 
     if (activeTab === 'statement') {
       csvRows = [
-        `Aqua Fishing Academy — Income & Expense Statement (${selectedYear})`,
+        `Aqua Fishing Academy — Income & Expense Statement (${periodLabel})`,
         `Generated: ${new Date().toLocaleDateString('en-AE')} | Currency: AED`,
         '',
         'Month,Gross Revenue (AED),Operating Costs (AED),Fuel Cost (AED),Maintenance (AED),Refunds (AED),Net Income (AED),Margin (%)',
@@ -118,11 +174,11 @@ export default function FinancialReports() {
           `"${m.monthName}",${m.revenue},${m.operatingCosts},${m.fuelCost || 0},${m.maintenanceCost || 0},${m.refunds || 0},${m.netIncome},${m.margin}%`
         ))
         .concat([
-          `"Total (${selectedYear})",${summaryGross},${summaryCosts},${summaryFuel},${summaryMaint},${summaryRefunds},${summaryNet},${summaryMargin}%`,
+          `"Total (${periodLabel})",${summaryGross},${summaryCosts},${summaryFuel},${summaryMaint},${summaryRefunds},${summaryNet},${summaryMargin}%`,
         ]);
     } else if (activeTab === 'programs') {
       csvRows = [
-        `Aqua Fishing Academy — Program Revenue Breakdown (${selectedYear})`,
+        `Aqua Fishing Academy — Program Revenue Breakdown (${periodLabel})`,
         `Generated: ${new Date().toLocaleDateString('en-AE')} | Currency: AED`,
         '',
         'Program Name,Program Code,Price (AED),Invoices Count,Invoiced Amount (AED),Collected (AED),Share (%)',
@@ -131,7 +187,7 @@ export default function FinancialReports() {
       ));
     } else if (activeTab === 'payments') {
       csvRows = [
-        `Aqua Fishing Academy — Payment Methods & Collections (${selectedYear})`,
+        `Aqua Fishing Academy — Payment Methods & Collections (${periodLabel})`,
         `Generated: ${new Date().toLocaleDateString('en-AE')} | Currency: AED`,
         '',
         'Payment Method,Transaction Count,Collected Amount (AED),Share (%)',
@@ -140,7 +196,7 @@ export default function FinancialReports() {
       ));
     } else {
       csvRows = [
-        `Aqua Fishing Academy — UAE VAT Compliance Report (${selectedYear})`,
+        `Aqua Fishing Academy — UAE VAT Compliance Report (${periodLabel})`,
         `Standard UAE VAT Rate: 5.0% | Authority: FTA`,
         '',
         'Item,Amount (AED)',
@@ -155,7 +211,7 @@ export default function FinancialReports() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `AFA_Financial_Report_${activeTab}_${selectedYear}.csv`);
+    link.setAttribute('download', `AFA_Financial_Report_${activeTab}_${safeFilenamePeriod}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -209,7 +265,7 @@ export default function FinancialReports() {
               <p className="text-[11px] text-slate-400 mt-1">Country: United Arab Emirates • Currency: AED • VAT Rate: 5%</p>
             </div>
             <div className="text-right text-xs text-slate-600 space-y-0.5">
-              <p><strong>Reporting Year:</strong> {selectedYear}</p>
+              <p><strong>Reporting Period:</strong> {periodLabel}</p>
               <p><strong>Generated On:</strong> {new Date().toLocaleDateString('en-AE', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
               <p><strong>Status:</strong> Management Audited</p>
             </div>
@@ -217,66 +273,152 @@ export default function FinancialReports() {
         </div>
 
         {/* Filters Bar - Hidden on Print */}
-        <div className="print:hidden rounded-2xl bg-white p-4 shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Year Selector */}
-            <div className="flex items-center gap-1.5">
-              <Calendar className="h-4 w-4 text-slate-400" />
-              <span className="font-bold text-slate-600">Year:</span>
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-marine focus:border-tide focus:outline-none"
-              >
-                <option value="2026">2026 (Current)</option>
-                <option value="2025">2025 (Previous)</option>
-                <option value="2024">2024</option>
-              </select>
-            </div>
-
-            {/* Quarter Selector */}
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-slate-600">Period:</span>
-              <select
-                value={selectedQuarter}
-                onChange={(e) => setSelectedQuarter(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-marine focus:border-tide focus:outline-none"
-              >
-                <option value="all">Full Year (Jan – Dec)</option>
-                <option value="q1">Q1 (Jan – Mar)</option>
-                <option value="q2">Q2 (Apr – Jun)</option>
-                <option value="q3">Q3 (Jul – Sep)</option>
-                <option value="q4">Q4 (Oct – Dec)</option>
-              </select>
-            </div>
-
-            {/* Branch Selector */}
-            {branches.length > 0 && (
+        <div className="print:hidden rounded-2xl bg-white p-4 shadow-xs border border-slate-200 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Year Selector */}
               <div className="flex items-center gap-1.5">
-                <Building className="h-4 w-4 text-slate-400" />
-                <span className="font-bold text-slate-600">Branch:</span>
+                <Calendar className="h-4 w-4 text-slate-400" />
+                <span className="font-bold text-slate-600">Year:</span>
                 <select
-                  value={selectedBranch}
-                  onChange={(e) => setSelectedBranch(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-marine focus:border-tide focus:outline-none"
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  disabled={selectedPeriod === 'custom'}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-marine focus:border-tide focus:outline-none disabled:opacity-50"
                 >
-                  <option value="">All Academy Branches</option>
-                  {branches.map((b) => (
-                    <option key={b._id} value={b._id}>{b.name}</option>
-                  ))}
+                  <option value="2026">2026 (Current)</option>
+                  <option value="2025">2025 (Previous)</option>
+                  <option value="2024">2024</option>
                 </select>
               </div>
-            )}
+
+              {/* Period Selector */}
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-600">Period:</span>
+                <select
+                  value={selectedPeriod}
+                  onChange={(e) => setSelectedPeriod(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-marine focus:border-tide focus:outline-none"
+                >
+                  <option value="all">Full Year (Jan – Dec)</option>
+                  <option value="q1">Q1 (Jan – Mar)</option>
+                  <option value="q2">Q2 (Apr – Jun)</option>
+                  <option value="q3">Q3 (Jul – Sep)</option>
+                  <option value="q4">Q4 (Oct – Dec)</option>
+                  <option value="custom">📅 Custom Date Range...</option>
+                </select>
+              </div>
+
+              {/* Branch Selector */}
+              {branches.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <Building className="h-4 w-4 text-slate-400" />
+                  <span className="font-bold text-slate-600">Branch:</span>
+                  <select
+                    value={selectedBranch}
+                    onChange={(e) => setSelectedBranch(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-marine focus:border-tide focus:outline-none"
+                  >
+                    <option value="">All Academy Branches</option>
+                    {branches.map((b) => (
+                      <option key={b._id} value={b._id}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={fetchReports}
+                disabled={isLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 transition"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 text-tide ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={fetchReports}
-              disabled={isLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 transition"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 text-tide ${isLoading ? 'animate-spin' : ''}`} /> Refresh
-            </button>
+          {/* Custom Date Range Picker Row & Quick Presets */}
+          {selectedPeriod === 'custom' && (
+            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 p-2.5 rounded-xl">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-marine flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-tide" /> Date Range:
+                </span>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-500">From:</label>
+                  <input
+                    type="date"
+                    value={customStartDate}
+                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:border-tide focus:outline-none shadow-2xs"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-500">To:</label>
+                  <input
+                    type="date"
+                    value={customEndDate}
+                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:border-tide focus:outline-none shadow-2xs"
+                  />
+                </div>
+              </div>
+
+              {/* Quick Preset Buttons */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('today')}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-tide hover:text-tide transition shadow-2xs"
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('this_month')}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-tide hover:text-tide transition shadow-2xs"
+                >
+                  This Month
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('last_month')}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-tide hover:text-tide transition shadow-2xs"
+                >
+                  Last Month
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('last_30_days')}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-tide hover:text-tide transition shadow-2xs"
+                >
+                  Last 30 Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('ytd')}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:border-tide hover:text-tide transition shadow-2xs"
+                >
+                  YTD
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Active Period Display Badge */}
+          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-tide"></span>
+              Active Reporting Window: <strong className="text-marine font-semibold">{periodLabel}</strong>
+            </span>
+            {displayRows.length > 0 && (
+              <span className="text-slate-400">
+                Spanning {displayRows.length} month{displayRows.length > 1 ? 's' : ''} ({displayRows[0]?.monthName} &rarr; {displayRows[displayRows.length - 1]?.monthName})
+              </span>
+            )}
           </div>
         </div>
 
@@ -413,7 +555,7 @@ export default function FinancialReports() {
                 <div>
                   <h3 className="font-display text-sm font-bold text-marine flex items-center gap-2">
                     <FileText className="h-4 w-4 text-tide" />
-                    Income &amp; Expense Statement Summary (YTD {selectedYear})
+                    Income &amp; Expense Statement Summary ({periodLabel})
                   </h3>
                   <p className="text-[11px] text-slate-400">
                     Monthly breakdown of academy gross revenue, operating costs, boat maintenance, vessel fuel logs, and net profit.
@@ -426,7 +568,7 @@ export default function FinancialReports() {
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-marine transition"
                   >
                     {showAllMonths ? <ToggleRight className="h-5 w-5 text-tide" /> : <ToggleLeft className="h-5 w-5 text-slate-300" />}
-                    {showAllMonths ? 'Showing all 12 months' : 'Showing active months only'}
+                    {showAllMonths ? `Showing all ${displayRows.length} months` : 'Showing active months only'}
                   </button>
                 </div>
               </div>
@@ -474,7 +616,7 @@ export default function FinancialReports() {
                   <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-mono">
                     <tr className="font-bold text-xs">
                       <td className="px-4 py-4 font-sans uppercase tracking-wider text-marine">
-                        Total ({selectedQuarter === 'all' ? `YTD ${selectedYear}` : `${selectedQuarter.toUpperCase()} ${selectedYear}`})
+                        Total ({periodLabel})
                       </td>
                       <td className="px-4 py-4 text-marine text-right text-sm">{formatAED(summaryGross)}</td>
                       <td className="px-4 py-4 text-slate-700 text-right">{formatAED(summaryCosts)}</td>
@@ -503,7 +645,7 @@ export default function FinancialReports() {
                 <div>
                   <h3 className="font-display text-sm font-bold text-marine flex items-center gap-2">
                     <Layers className="h-4 w-4 text-tide" />
-                    Revenue Breakdown by Academy Program ({selectedYear})
+                    Revenue Breakdown by Academy Program ({periodLabel})
                   </h3>
                   <p className="text-[11px] text-slate-400">
                     Performance per fishing course, invoiced amounts, collections, and proportion of total sales.
@@ -569,7 +711,7 @@ export default function FinancialReports() {
                 <div>
                   <h3 className="font-display text-sm font-bold text-marine flex items-center gap-2">
                     <CreditCard className="h-4 w-4 text-tide" />
-                    Payment Gateway &amp; Collections Breakdown ({selectedYear})
+                    Payment Gateway &amp; Collections Breakdown ({periodLabel})
                   </h3>
                   <p className="text-[11px] text-slate-400">
                     Collections across POS Card Machines, Cash, Bank Wire Transfers, and Online Payment Links.
@@ -591,7 +733,7 @@ export default function FinancialReports() {
                     {paymentBreakdown.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="px-6 py-8 text-center text-slate-400 font-medium">
-                          No payment transactions recorded for {selectedYear}. Ready for fresh collections!
+                          No payment transactions recorded for {periodLabel}. Ready for fresh collections!
                         </td>
                       </tr>
                     ) : (
@@ -634,7 +776,7 @@ export default function FinancialReports() {
                 <div>
                   <h3 className="font-display text-base font-bold text-marine flex items-center gap-2">
                     <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                    Federal Tax Authority (FTA) UAE — 5% VAT Statement
+                    Federal Tax Authority (FTA) UAE — 5% VAT Statement ({periodLabel})
                   </h3>
                   <p className="text-xs text-slate-500">
                     Tax period summary for official reporting under UAE Federal Decree-Law No. (8) of 2017 on Value Added Tax.
