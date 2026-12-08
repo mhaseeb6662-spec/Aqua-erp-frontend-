@@ -22,6 +22,8 @@ const calendarService = {
     api.patch(`/calendar/${eventId}/registrations/${regId}/attendance`, { attendance }),
   updatePaymentStatus: (eventId, regId, paymentStatus) =>
     api.patch(`/calendar/${eventId}/registrations/${regId}/payment-status`, { paymentStatus }),
+  generateRegistrationInvoice: (eventId, regId) =>
+    api.post(`/calendar/${eventId}/registrations/${regId}/invoice`),
   quickCreateStudent: (payload) => api.post('/calendar/quick-student', payload),
 };
 

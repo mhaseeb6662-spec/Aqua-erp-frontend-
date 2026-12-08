@@ -493,7 +493,7 @@ export default function CalendarPage() {
                       {/* Event Cards inside Date Cell */}
                       <div className="space-y-1.5 flex-1 mt-1">
                         {dayEvents.slice(0, 3).map((ev) => {
-                          const theme = getProgramTheme(ev.programDetails?.calendarColor || 'blue');
+                          const theme = getProgramTheme(ev.calendarColor || ev.programDetails?.calendarColor || ev.program?.calendarColor || 'blue');
                           const staffNames = Array.isArray(ev.teachers) && ev.teachers.length > 0
                             ? ev.teachers.map((t) => t.fullName).join(', ')
                             : ev.teacher?.fullName || '';

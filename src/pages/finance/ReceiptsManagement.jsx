@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import financeService from '../../services/financeService';
+import TransactionReferenceLink from '../../components/finance/TransactionReferenceLink';
 import toast from 'react-hot-toast';
 import { formatAED } from '../../utils/currency';
 import {
@@ -239,8 +240,14 @@ export default function ReceiptsManagement() {
                             {r.receiptNumber}
                           </button>
                         </td>
-                        <td className="px-6 py-4 font-mono text-slate-600">
-                          {invRef}
+                        <td className="px-6 py-4">
+                          <TransactionReferenceLink
+                            type="invoice"
+                            value={invRef}
+                            targetId={r.invoice?._id}
+                            fallbackText="Direct"
+                            className="text-slate-700"
+                          />
                         </td>
                         <td className="px-6 py-4 font-semibold text-slate-800">
                           {r.customer?.fullName || '—'}

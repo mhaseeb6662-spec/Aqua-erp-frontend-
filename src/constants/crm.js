@@ -156,45 +156,55 @@ export const PROGRAM_COLOR_THEMES = {
     accent: '#2563EB',
     dot: 'bg-blue-600',
   },
-  emerald: {
-    key: 'emerald',
-    name: 'Emerald Sea',
+  orange: {
+    key: 'orange',
+    name: 'Vibrant Orange',
+    card: 'bg-orange-50/95 hover:bg-orange-100/90 text-orange-950 border border-orange-200 border-l-4 border-l-orange-500 shadow-2xs',
+    pill: 'bg-orange-100 text-orange-900 border border-orange-200 font-bold',
+    text: 'text-orange-950',
+    subtext: 'text-orange-800',
+    accent: '#F97316',
+    dot: 'bg-orange-500',
+  },
+  green: {
+    key: 'green',
+    name: 'Emerald Green',
     card: 'bg-emerald-50/95 hover:bg-emerald-100/90 text-emerald-950 border border-emerald-200 border-l-4 border-l-emerald-600 shadow-2xs',
     pill: 'bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold',
     text: 'text-emerald-950',
     subtext: 'text-emerald-800',
-    accent: '#059669',
+    accent: '#10B981',
     dot: 'bg-emerald-600',
   },
-  teal: {
-    key: 'teal',
-    name: 'Coastal Teal',
-    card: 'bg-teal-50/95 hover:bg-teal-100/90 text-teal-950 border border-teal-200 border-l-4 border-l-teal-600 shadow-2xs',
-    pill: 'bg-teal-100 text-teal-900 border border-teal-200 font-bold',
-    text: 'text-teal-950',
-    subtext: 'text-teal-800',
-    accent: '#0D9488',
-    dot: 'bg-teal-600',
-  },
-  rose: {
-    key: 'rose',
-    name: 'Coral Rose',
+  red: {
+    key: 'red',
+    name: 'Coral Red',
     card: 'bg-rose-50/95 hover:bg-rose-100/90 text-rose-950 border border-rose-200 border-l-4 border-l-rose-500 shadow-2xs',
     pill: 'bg-rose-100 text-rose-900 border border-rose-200 font-bold',
     text: 'text-rose-950',
     subtext: 'text-rose-800',
-    accent: '#F43F5E',
+    accent: '#EF4444',
     dot: 'bg-rose-500',
   },
-  amber: {
-    key: 'amber',
-    name: 'Sunburst Amber',
+  yellow: {
+    key: 'yellow',
+    name: 'Golden Yellow',
     card: 'bg-amber-50/95 hover:bg-amber-100/90 text-amber-950 border border-amber-200 border-l-4 border-l-amber-500 shadow-2xs',
     pill: 'bg-amber-100 text-amber-900 border border-amber-200 font-bold',
     text: 'text-amber-950',
     subtext: 'text-amber-800',
-    accent: '#D97706',
+    accent: '#F59E0B',
     dot: 'bg-amber-500',
+  },
+  pink: {
+    key: 'pink',
+    name: 'Soft Pink',
+    card: 'bg-pink-50/95 hover:bg-pink-100/90 text-pink-950 border border-pink-200 border-l-4 border-l-pink-500 shadow-2xs',
+    pill: 'bg-pink-100 text-pink-900 border border-pink-200 font-bold',
+    text: 'text-pink-950',
+    subtext: 'text-pink-800',
+    accent: '#EC4899',
+    dot: 'bg-pink-500',
   },
   purple: {
     key: 'purple',
@@ -206,9 +216,29 @@ export const PROGRAM_COLOR_THEMES = {
     accent: '#7C3AED',
     dot: 'bg-purple-600',
   },
+  teal: {
+    key: 'teal',
+    name: 'Coastal Teal',
+    card: 'bg-teal-50/95 hover:bg-teal-100/90 text-teal-950 border border-teal-200 border-l-4 border-l-teal-600 shadow-2xs',
+    pill: 'bg-teal-100 text-teal-900 border border-teal-200 font-bold',
+    text: 'text-teal-950',
+    subtext: 'text-teal-800',
+    accent: '#0D9488',
+    dot: 'bg-teal-600',
+  },
+  cyan: {
+    key: 'cyan',
+    name: 'Lagoon Cyan',
+    card: 'bg-cyan-50/95 hover:bg-cyan-100/90 text-cyan-950 border border-cyan-200 border-l-4 border-l-cyan-600 shadow-2xs',
+    pill: 'bg-cyan-100 text-cyan-900 border border-cyan-200 font-bold',
+    text: 'text-cyan-950',
+    subtext: 'text-cyan-800',
+    accent: '#06B6D4',
+    dot: 'bg-cyan-600',
+  },
   indigo: {
     key: 'indigo',
-    name: 'Indigo',
+    name: 'Deep Indigo',
     card: 'bg-indigo-50/95 hover:bg-indigo-100/90 text-indigo-950 border border-indigo-200 border-l-4 border-l-indigo-600 shadow-2xs',
     pill: 'bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold',
     text: 'text-indigo-950',
@@ -218,10 +248,24 @@ export const PROGRAM_COLOR_THEMES = {
   },
 };
 
+// Aliases for compatibility
+PROGRAM_COLOR_THEMES.emerald = PROGRAM_COLOR_THEMES.green;
+PROGRAM_COLOR_THEMES.rose = PROGRAM_COLOR_THEMES.red;
+PROGRAM_COLOR_THEMES.amber = PROGRAM_COLOR_THEMES.yellow;
+PROGRAM_COLOR_THEMES.violet = PROGRAM_COLOR_THEMES.purple;
+
 export const DEFAULT_PROGRAM_COLOR = 'blue';
 
 export const getProgramTheme = (colorKey) => {
-  return PROGRAM_COLOR_THEMES[colorKey] || PROGRAM_COLOR_THEMES[DEFAULT_PROGRAM_COLOR];
+  const normalized = String(colorKey || '').trim().toLowerCase();
+  const aliasMap = {
+    emerald: 'green',
+    rose: 'red',
+    amber: 'yellow',
+    violet: 'purple',
+  };
+  const key = aliasMap[normalized] || normalized;
+  return PROGRAM_COLOR_THEMES[key] || PROGRAM_COLOR_THEMES[DEFAULT_PROGRAM_COLOR];
 };
 
 // ---- Automated Financial & Invoice Status Badges ----

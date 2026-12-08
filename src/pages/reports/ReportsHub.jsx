@@ -8,6 +8,7 @@ import DashboardLayout from '../../components/layout/DashboardLayout';
 import ManagementFilterBar from '../../components/management/ManagementFilterBar';
 import reportService from '../../services/reportService';
 import AcademyLogo from '../../components/common/AcademyLogo';
+import TransactionReferenceLink from '../../components/finance/TransactionReferenceLink';
 
 export default function ReportsHub() {
   const [reportType, setReportType] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
@@ -258,7 +259,14 @@ export default function ReportsHub() {
                       <tbody className="divide-y divide-slate-100">
                         {data.details.invoices.slice(0, 10).map((i) => (
                           <tr key={i._id}>
-                            <td className="py-2 font-mono font-bold text-marine">{i.invoiceNumber}</td>
+                            <td className="py-2">
+                              <TransactionReferenceLink
+                                type="invoice"
+                                value={i.invoiceNumber}
+                                targetId={i._id}
+                                className="text-marine"
+                              />
+                            </td>
                             <td className="py-2 text-slate-700 font-medium">{i.customer?.fullName || '—'}</td>
                             <td className="py-2 text-slate-600 font-medium">{i.program?.title || 'General'}</td>
                             <td className="py-2 font-bold text-[10px] uppercase text-slate-700">{i.status}</td>

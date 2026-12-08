@@ -48,6 +48,7 @@ const emptyForm = {
   seatType: 'limited',
   capacity: '10',
   publishedStatus: 'published',
+  calendarColor: '',
 };
 
 export default function CalendarEventFormModal({
@@ -122,6 +123,7 @@ export default function CalendarEventFormModal({
         seatType: editingEvent.seatType || 'limited',
         capacity: editingEvent.capacity || '10',
         publishedStatus: editingEvent.publishedStatus || 'published',
+        calendarColor: editingEvent.calendarColor || editingEvent.programDetails?.calendarColor || editingEvent.program?.calendarColor || '',
       });
 
       if (editingEvent.program && typeof editingEvent.program === 'object') {
@@ -228,6 +230,7 @@ export default function CalendarEventFormModal({
           ? (boatsList.find((b) => String(b._id) === String(form.boat))?.name || 'Boat')
           : (branchesList.find((b) => String(b._id) === String(form.branch))?.name || 'Classroom'),
         capacity: form.seatType === 'limited' ? Number(form.capacity) : null,
+        calendarColor: form.calendarColor || '',
       };
 
       if (editingEvent) {
@@ -300,6 +303,7 @@ export default function CalendarEventFormModal({
                         setForm((prev) => ({
                           ...prev,
                           program: picked._id,
+                          calendarColor: picked.calendarColor || '',
                           title: prev.title && prev.title !== 'New Class' ? prev.title : picked.title,
                           endTime: newEnd,
                           capacity: String(picked.maxCapacity || 10),
@@ -307,7 +311,7 @@ export default function CalendarEventFormModal({
                           classDescription: prev.classDescription || picked.description || '',
                         }));
                       } else {
-                        setForm((prev) => ({ ...prev, program: '' }));
+                        setForm((prev) => ({ ...prev, program: '', calendarColor: '' }));
                       }
                     }}
                   >

@@ -15,19 +15,48 @@ export default function OnlineCheckoutModal({ invoice, onClose, onSuccess, custo
       try {
         const res = await paymentService.getAvailableProviders();
         const available = res.data?.data || [];
-        // Add manual generic as fallback if testing
-        if (available.length === 0) available.push('Tabby', 'PayTabs', 'TotalPay');
-        setProviders(available);
-        setSelectedProvider(available[0]);
+        // Ensure standard gateways are present if empty
+        const list = available.length > 0 ? available : ['PayTabs', 'TotalPay', 'Tabby'];
+        setProviders(list);
+        setSelectedProvider(list[0] || 'PayTabs');
       } catch (err) {
-        setProviders(['Tabby', 'PayTabs', 'TotalPay']);
-        setSelectedProvider('Tabby');
+        setProviders(['PayTabs', 'TotalPay', 'Tabby']);
+        setSelectedProvider('PayTabs');
       } finally {
         setIsLoading(false);
       }
     };
     fetchProviders();
   }, []);
+
+  const getProviderInfo = (method) => {
+    switch (method) {
+      case 'TotalPay':
+        return {
+          title: 'TotalPay Secure Checkout',
+          subtitle: 'Instant international card payment via TotalPay Global',
+          badge: 'TotalPay',
+        };
+      case 'PayTabs':
+        return {
+          title: 'PayTabs Gateway',
+          subtitle: 'Visa, Mastercard, AMEX & Apple Pay',
+          badge: 'Card',
+        };
+      case 'Tabby':
+        return {
+          title: 'Tabby (Split in 4)',
+          subtitle: 'Pay in 4 interest-free monthly installments',
+          badge: 'Installments',
+        };
+      default:
+        return {
+          title: `${method} Secure Checkout`,
+          subtitle: `Pay securely using ${method}`,
+          badge: method,
+        };
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -41,14 +70,15 @@ export default function OnlineCheckoutModal({ invoice, onClose, onSuccess, custo
         returnUrl: customReturnUrl || window.location.href
       });
       
-      const { checkoutUrl } = res.data.data;
+      const { checkoutUrl } = res.data?.data || {};
       if (checkoutUrl) {
         window.location.href = checkoutUrl;
       } else {
         toast.error('Provider did not return a checkout URL');
+        setIsProcessing(false);
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Payment processing failed');
+      toast.error(err.response?.data?.message || err.message || 'Payment processing failed');
       setIsProcessing(false);
     }
   };
@@ -82,29 +112,47 @@ export default function OnlineCheckoutModal({ invoice, onClose, onSuccess, custo
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700">Select Payment Gateway</label>
-              <div className="mt-1.5 flex flex-col gap-2">
-                {providers.map((method) => (
-                  <button
-                    key={method}
-                    type="button"
-                    onClick={() => setSelectedProvider(method)}
-                    className={`rounded-xl p-3 text-sm font-bold border text-left flex items-center justify-between transition ${
-                      selectedProvider === method
-                        ? 'border-tide bg-tide/10 text-tide shadow-xs'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span>{method} Secure Checkout</span>
-                    {selectedProvider === method && <CheckCircle2 className="h-5 w-5" />}
-                  </button>
-                ))}
+              <div className="mt-2 flex flex-col gap-2.5">
+                {providers.map((method) => {
+                  const info = getProviderInfo(method);
+                  const isSelected = selectedProvider === method;
+                  return (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => setSelectedProvider(method)}
+                      className={`rounded-xl p-3.5 text-sm font-bold border text-left flex items-center justify-between transition-all ${
+                        isSelected
+                          ? 'border-tide bg-tide/10 text-marine shadow-xs ring-1 ring-tide'
+                          : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                          isSelected ? 'bg-tide text-white' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          <CreditCard className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-sm text-marine">{info.title}</p>
+                          <p className="text-xs font-normal text-slate-500">{info.subtitle}</p>
+                        </div>
+                      </div>
+                      {isSelected ? (
+                        <CheckCircle2 className="h-5 w-5 text-tide" />
+                      ) : (
+                        <div className="h-4 w-4 rounded-full border border-slate-300" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <button
               type="submit"
               disabled={isProcessing}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-marine py-3 text-sm font-bold text-white shadow-sm hover:bg-marine-light disabled:opacity-70 transition"
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-marine py-3.5 text-sm font-bold text-white shadow-sm hover:bg-marine-light disabled:opacity-70 transition cursor-pointer"
             >
               {isProcessing ? (
                 <>Redirecting to {selectedProvider}...</>

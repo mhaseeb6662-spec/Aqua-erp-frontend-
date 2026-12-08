@@ -104,7 +104,7 @@ export default function CalendarWeekView({ weekDays, eventsByDay, onEventClick, 
                   const top = Math.max(0, (startMin / 60) * HOUR_HEIGHT);
                   const height = Math.max(28, ((endMin - startMin) / 60) * HOUR_HEIGHT - 3);
 
-                  const theme = getProgramTheme(ev.programDetails?.calendarColor || 'blue');
+                  const theme = getProgramTheme(ev.calendarColor || ev.programDetails?.calendarColor || ev.program?.calendarColor || 'blue');
                   const staffName = Array.isArray(ev.teachers) && ev.teachers.length > 0
                     ? ev.teachers[0].fullName
                     : ev.teacher?.fullName || '';

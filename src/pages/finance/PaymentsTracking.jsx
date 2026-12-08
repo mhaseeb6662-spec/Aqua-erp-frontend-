@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import financeService from '../../services/financeService';
 import toast from 'react-hot-toast';
@@ -6,6 +7,7 @@ import { formatAED } from '../../utils/currency';
 import { CreditCard, Search, Filter, CheckCircle2, RefreshCw, FileText, ArrowDownLeft } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import SecureImageThumbnail from '../../components/common/SecureImageThumbnail';
+import TransactionReferenceLink from '../../components/finance/TransactionReferenceLink';
 
 export default function PaymentsTracking() {
   const { user } = useAuth();
@@ -47,12 +49,20 @@ export default function PaymentsTracking() {
               Audit log of completed transactions, gateway references, and payment methods.
             </p>
           </div>
-          <button
-            onClick={fetchPayments}
-            className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-          >
-            <RefreshCw className="h-4 w-4 text-tide" /> Refresh History
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/finance/payment-methods"
+              className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              <CreditCard className="h-4 w-4 text-tide" /> Payment Method Selection
+            </Link>
+            <button
+              onClick={fetchPayments}
+              className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              <RefreshCw className="h-4 w-4 text-tide" /> Refresh History
+            </button>
+          </div>
         </div>
 
         {/* Search */}
@@ -100,10 +110,22 @@ export default function PaymentsTracking() {
                       <td className="px-6 py-4 font-mono font-bold text-tide">
                         <div className="flex items-center gap-2">
                           <ArrowDownLeft className="h-4 w-4 text-emerald-500" />
-                          <span>{pay.transactionId}</span>
+                          <TransactionReferenceLink
+                            type="payment"
+                            value={pay.transactionId}
+                            targetId={pay._id}
+                          />
                         </div>
                       </td>
-                      <td className="px-6 py-4 font-mono text-slate-600">{pay.invoice?.invoiceNumber || 'Direct'}</td>
+                      <td className="px-6 py-4">
+                        <TransactionReferenceLink
+                          type="invoice"
+                          value={pay.invoice?.invoiceNumber}
+                          targetId={pay.invoice?._id}
+                          fallbackText="Direct"
+                          className="text-slate-700"
+                        />
+                      </td>
                       <td className="px-6 py-4 font-semibold text-slate-700">{pay.customer?.fullName || 'User'}</td>
                       <td className="px-6 py-4 text-slate-600">{pay.paymentMethod}</td>
                       <td className="px-6 py-4 font-bold text-marine">{formatAED(pay.amount)}</td>

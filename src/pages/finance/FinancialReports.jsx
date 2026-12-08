@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatAED } from '../../utils/currency';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import financeService from '../../services/financeService';
@@ -238,7 +239,13 @@ export default function FinancialReports() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/finance/reports/multi-program"
+              className="inline-flex items-center gap-2 rounded-xl border border-tide bg-white px-3.5 py-2 text-xs font-semibold text-tide shadow-xs transition hover:bg-slate-50"
+            >
+              <BarChart3 className="h-4 w-4" /> Multi-Program &amp; Calendar Filters
+            </Link>
             <button
               onClick={handleExportCSV}
               className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"

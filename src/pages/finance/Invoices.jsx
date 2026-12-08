@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import financeService from '../../services/financeService';
 import userService from '../../services/userService';
 import portalService from '../../services/portalService';
+import customerService from '../../services/customerService';
 import OnlineCheckoutModal from './OnlineCheckoutModal';
 import RecordPaymentModal from './RecordPaymentModal';
 import StatusOverrideModal from './StatusOverrideModal';
 import PaymentEvidenceModal from './PaymentEvidenceModal';
+import TransactionReferenceLink from '../../components/finance/TransactionReferenceLink';
 import toast from 'react-hot-toast';
 import { formatAED } from '../../utils/currency';
 import {
-  FileText, Plus, Search, Filter, Printer, Download, Send, CreditCard,
-  CheckCircle2, AlertCircle, Clock, X, ShieldAlert, Trash2, Tag, Info, User, Check
+  FileText, Plus, Pencil, Search, Filter, Printer, Download, Send, CreditCard,
+  CheckCircle2, AlertCircle, Clock, X, ShieldAlert, Trash2, Tag, Info, User, Check, UserPlus, Loader2
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import AcademyLogo from '../../components/common/AcademyLogo';
@@ -39,6 +42,12 @@ export default function Invoices() {
   // Student Picker Modal State
   const [showStudentPicker, setShowStudentPicker] = useState(false);
   const [studentSearchTerm, setStudentSearchTerm] = useState('');
+  const [isSearchingStudents, setIsSearchingStudents] = useState(false);
+  const [showQuickCreateStudent, setShowQuickCreateStudent] = useState(false);
+  const [newStudentFullName, setNewStudentFullName] = useState('');
+  const [newStudentPhone, setNewStudentPhone] = useState('');
+  const [newStudentEmail, setNewStudentEmail] = useState('');
+  const [isCreatingStudent, setIsCreatingStudent] = useState(false);
 
   // Dropdown lists
   const [allUsers, setAllUsers] = useState([]);
@@ -75,23 +84,15 @@ export default function Invoices() {
 
   const loadCreateData = async () => {
     try {
-      const [uRes, pRes, bRes] = await Promise.all([
+      const [uRes, pRes, bRes, cRes] = await Promise.all([
         userService.getUsers({ limit: 100 }),
         portalService.getPrograms(),
         portalService.getBranches(),
+        customerService.getCustomers({ limit: 50 }),
       ]);
-      const usersList = uRes.data.data || [];
+      const usersList = uRes.data?.data || [];
+      const customersList = cRes.data?.data || [];
       setAllUsers(usersList);
-
-      // Separate students and staff
-      const studentList = usersList.filter(
-        (u) =>
-          u.isStudent ||
-          u.studentCode ||
-          u.role?.slug === 'student' ||
-          (u.role?.name && u.role.name.toLowerCase().includes('student'))
-      );
-      setStudents(studentList.length > 0 ? studentList : usersList);
 
       const staffList = usersList.filter(
         (u) =>
@@ -102,15 +103,88 @@ export default function Invoices() {
       );
       setStaffMembers(staffList.length > 0 ? staffList : usersList);
 
-      setPrograms(pRes.data.data || []);
-      setBranches(bRes.data.data || []);
+      const merged = [...customersList];
+      const userStudents = usersList.filter((u) => u.isStudent || u.studentCode);
+      for (const us of userStudents) {
+        if (!merged.some((m) => String(m._id) === String(us._id))) {
+          merged.push(us);
+        }
+      }
+      setStudents(merged);
+
+      setPrograms(pRes.data?.data || []);
+      setBranches(bRes.data?.data || []);
     } catch (err) {
       console.error('Error loading invoice form data:', err);
     }
   };
 
   useEffect(() => {
+    if (!showStudentPicker) return;
+    const timer = setTimeout(async () => {
+      setIsSearchingStudents(true);
+      try {
+        const q = studentSearchTerm.trim();
+        const res = await customerService.getCustomers({
+          search: q || undefined,
+          limit: 50,
+        });
+        const searchResults = res.data?.data || [];
+        setStudents(searchResults);
+      } catch (err) {
+        console.error('Failed searching students:', err);
+      } finally {
+        setIsSearchingStudents(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [studentSearchTerm, showStudentPicker]);
+
+  const handleQuickCreateStudent = async (e) => {
+    e.preventDefault();
+    if (!newStudentFullName.trim()) {
+      return toast.error('Student full name is required');
+    }
+    if (!newStudentPhone.trim()) {
+      return toast.error('Contact phone number is required');
+    }
+
+    setIsCreatingStudent(true);
+    try {
+      const res = await customerService.createCustomer({
+        fullName: newStudentFullName.trim(),
+        phone: newStudentPhone.trim(),
+        email: newStudentEmail.trim() || undefined,
+      });
+
+      const created = res.data?.data;
+      if (created) {
+        setSelectedStudent(created);
+        setShowQuickCreateStudent(false);
+        setShowStudentPicker(false);
+        setNewStudentFullName('');
+        setNewStudentPhone('');
+        setNewStudentEmail('');
+        toast.success(`Student ${created.fullName} registered & selected!`);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to create student');
+    } finally {
+      setIsCreatingStudent(false);
+    }
+  };
+
+  useEffect(() => {
     fetchInvoices();
+
+    // Check if returned from payment gateway
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('totalpay_success') === 'true' || params.get('paytabs_success') === 'true' || params.get('tabby_success') === 'true') {
+      const gw = params.get('totalpay_success') ? 'TotalPay' : (params.get('paytabs_success') ? 'PayTabs' : 'Tabby');
+      toast.success(`Payment completed via ${gw}! Invoices refreshed.`);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
   }, []);
 
   const handleOpenCreateModal = () => {
@@ -316,12 +390,17 @@ export default function Invoices() {
     }
   };
 
+  const [sendingReminderId, setSendingReminderId] = useState(null);
+
   const handleSendReminder = async (invoiceId) => {
+    setSendingReminderId(invoiceId);
     try {
-      await financeService.sendInvoiceReminder(invoiceId);
-      toast.success('Payment reminder notification sent to customer!');
+      const res = await financeService.sendInvoiceReminder(invoiceId);
+      toast.success(res.data?.message || 'Payment reminder sent successfully!');
     } catch (err) {
-      toast.error('Failed to send payment reminder');
+      toast.error(err.response?.data?.message || 'Failed to send payment reminder');
+    } finally {
+      setSendingReminderId(null);
     }
   };
 
@@ -402,12 +481,26 @@ export default function Invoices() {
             </p>
           </div>
           {hasPermission('finance:invoices:create') && (
-            <button
-              onClick={handleOpenCreateModal}
-              className="inline-flex items-center gap-2 rounded-xl bg-tide px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-tide-dark"
-            >
-              <Plus className="h-4 w-4" /> Create New Invoice
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/finance/payment-link-sharing"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+              >
+                <Send className="h-4 w-4 text-tide" /> Share Payment Links
+              </Link>
+              <Link
+                to="/finance/invoices/manual-create"
+                className="inline-flex items-center gap-2 rounded-xl border border-tide bg-white px-4 py-2.5 text-sm font-semibold text-tide shadow-sm transition hover:bg-slate-50"
+              >
+                <FileText className="h-4 w-4" /> Manual Invoice
+              </Link>
+              <button
+                onClick={handleOpenCreateModal}
+                className="inline-flex items-center gap-2 rounded-xl bg-tide px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-tide-dark"
+              >
+                <Plus className="h-4 w-4" /> Create New Invoice
+              </button>
+            </div>
           )}
         </div>
 
@@ -476,7 +569,14 @@ export default function Invoices() {
                 <tbody className="divide-y divide-slate-100">
                   {filteredInvoices.map((inv) => (
                     <tr key={inv._id} className="hover:bg-slate-50/50">
-                      <td className="px-6 py-4 font-mono font-bold text-marine">{inv.invoiceNumber}</td>
+                      <td className="px-6 py-4">
+                        <TransactionReferenceLink
+                          type="invoice"
+                          value={inv.invoiceNumber}
+                          targetId={inv._id}
+                          className="text-marine"
+                        />
+                      </td>
                       <td className="px-6 py-4">
                         <div className="font-semibold text-slate-800">
                           {inv.student?.fullName || inv.customer?.fullName || 'Customer'}
@@ -543,14 +643,25 @@ export default function Invoices() {
 
                               {hasPermission('finance:invoices:update') && (
                                 <button
+                                  disabled={sendingReminderId === inv._id}
                                   onClick={() => handleSendReminder(inv._id)}
-                                  className="rounded-lg bg-amber-50 p-2 text-amber-600 hover:bg-amber-100"
+                                  className="rounded-lg bg-amber-50 p-2 text-amber-600 hover:bg-amber-100 disabled:opacity-50 transition-colors"
                                   title="Send Payment Reminder"
                                 >
-                                  <Send className="h-4 w-4" />
+                                  <Send className={`h-4 w-4 ${sendingReminderId === inv._id ? 'animate-pulse' : ''}`} />
                                 </button>
                               )}
                             </>
+                          )}
+
+                          {hasPermission('finance:invoices:update') && (
+                            <Link
+                              to={`/finance/invoices/${inv._id}/edit`}
+                              className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-primary-50 hover:text-primary-700"
+                              title="Edit Invoice"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Link>
                           )}
 
                           {hasPermission('finance:invoices:update') && (
@@ -853,8 +964,12 @@ export default function Invoices() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setShowStudentPicker(true)}
-                        className="inline-flex items-center gap-2 rounded-xl border border-dashed border-tide/40 bg-tide/5 px-4 py-3.5 text-sm font-semibold text-tide hover:bg-tide/10 transition w-full justify-center"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setShowStudentPicker(true);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-xl border border-dashed border-tide/40 bg-tide/5 px-4 py-3.5 text-sm font-semibold text-tide hover:bg-tide/10 transition w-full justify-center cursor-pointer shadow-2xs"
                       >
                         <Plus className="h-4 w-4" /> Add student
                       </button>
@@ -1302,75 +1417,178 @@ export default function Invoices() {
         {/* STUDENT SELECTOR MODAL                                                    */}
         {/* ========================================================================= */}
         {showStudentPicker && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center bg-marine-dark/50 backdrop-blur-xs p-4">
-            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl max-h-[85vh] flex flex-col">
+          <div 
+            className="fixed inset-0 flex items-center justify-center bg-marine-dark/60 backdrop-blur-sm p-4"
+            style={{ zIndex: 9999 }}
+            onClick={() => setShowStudentPicker(false)}
+          >
+            <div 
+              className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl max-h-[88vh] flex flex-col relative"
+              style={{ zIndex: 10000 }}
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-display text-base font-bold text-slate-900">Select Student</h3>
+                <div className="flex items-center gap-2">
+                  <User className="h-5 w-5 text-tide" />
+                  <h3 className="font-display text-base font-bold text-slate-900">Select Student</h3>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowStudentPicker(false)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="mt-4 relative">
-                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  autoFocus
-                  placeholder="Search by name, student code, email, or phone..."
-                  value={studentSearchTerm}
-                  onChange={(e) => setStudentSearchTerm(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 py-2 pl-10 pr-4 text-xs focus:border-tide focus:outline-none"
-                />
+              {/* Quick Create Student Accordion Toggle */}
+              <div className="mt-3 flex items-center justify-between">
+                <p className="text-xs text-slate-500 font-medium">
+                  {showQuickCreateStudent ? 'Registering a new student:' : 'Search existing student or register new:'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickCreateStudent(!showQuickCreateStudent)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-tide hover:underline cursor-pointer"
+                >
+                  {showQuickCreateStudent ? (
+                    'Cancel New Student'
+                  ) : (
+                    <>
+                      <UserPlus className="h-3.5 w-3.5" /> + Register New Student
+                    </>
+                  )}
+                </button>
               </div>
 
-              <div className="mt-3 flex-1 overflow-y-auto divide-y divide-slate-100 max-h-[50vh]">
-                {filteredStudents.length === 0 ? (
-                  <div className="p-8 text-center text-slate-400 text-xs">
-                    No matching students found.
+              {/* Quick Create Form */}
+              {showQuickCreateStudent ? (
+                <form onSubmit={handleQuickCreateStudent} className="mt-3 space-y-3 rounded-xl border border-tide/30 bg-tide/5 p-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Student Full Name *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. John Doe"
+                      value={newStudentFullName}
+                      onChange={(e) => setNewStudentFullName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs focus:border-tide focus:outline-none"
+                    />
                   </div>
-                ) : (
-                  filteredStudents.map((s) => (
-                    <button
-                      key={s._id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedStudent(s);
-                        setShowStudentPicker(false);
-                      }}
-                      className="w-full flex items-center justify-between p-3 hover:bg-slate-50 text-left transition rounded-lg"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-tide/10 text-tide font-bold text-xs">
-                          {s.fullName
-                            ? s.fullName
-                                .split(' ')
-                                .map((n) => n[0])
-                                .join('')
-                                .toUpperCase()
-                                .slice(0, 2)
-                            : 'ST'}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-slate-800 text-xs">{s.fullName}</p>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                            {s.studentCode && (
-                              <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
-                                ID: {s.studentCode}
-                              </span>
-                            )}
-                            <span>{s.email || 'No email provided'}</span>
-                          </div>
-                        </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Phone Number *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="+971 50 123 4567"
+                        value={newStudentPhone}
+                        onChange={(e) => setNewStudentPhone(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs focus:border-tide focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Email Address</label>
+                      <input
+                        type="email"
+                        placeholder="john@example.com"
+                        value={newStudentEmail}
+                        onChange={(e) => setNewStudentEmail(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs focus:border-tide focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isCreatingStudent}
+                    className="w-full mt-2 flex items-center justify-center gap-2 rounded-xl bg-tide py-2.5 text-xs font-bold text-white shadow-xs hover:bg-tide-dark disabled:opacity-60 transition cursor-pointer"
+                  >
+                    {isCreatingStudent ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving Student...
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-3.5 w-3.5" /> Save &amp; Select Student
+                      </>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <>
+                  {/* Search Bar */}
+                  <div className="mt-3 relative">
+                    <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      autoFocus
+                      placeholder="Search by name, student code, email, or phone..."
+                      value={studentSearchTerm}
+                      onChange={(e) => setStudentSearchTerm(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-10 text-xs focus:border-tide focus:outline-none shadow-2xs"
+                    />
+                    {isSearchingStudents && (
+                      <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-tide animate-spin" />
+                    )}
+                  </div>
+
+                  {/* Student List */}
+                  <div className="mt-3 flex-1 overflow-y-auto divide-y divide-slate-100 max-h-[50vh] pr-1">
+                    {students.length === 0 ? (
+                      <div className="p-8 text-center text-slate-400 text-xs space-y-2">
+                        <p>No matching students found.</p>
+                        <button
+                          type="button"
+                          onClick={() => setShowQuickCreateStudent(true)}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-tide hover:underline cursor-pointer"
+                        >
+                          <UserPlus className="h-3.5 w-3.5" /> Register "{studentSearchTerm}" as a new student
+                        </button>
                       </div>
-                      <div className="text-xs font-semibold text-tide">Select</div>
-                    </button>
-                  ))
-                )}
-              </div>
+                    ) : (
+                      students.map((s) => (
+                        <button
+                          key={s._id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedStudent(s);
+                            setShowStudentPicker(false);
+                          }}
+                          className="w-full flex items-center justify-between p-3 hover:bg-tide/5 text-left transition rounded-xl group cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-tide/10 text-tide font-bold text-xs group-hover:bg-tide group-hover:text-white transition">
+                              {s.fullName
+                                ? s.fullName
+                                    .split(' ')
+                                    .map((n) => n[0])
+                                    .join('')
+                                    .toUpperCase()
+                                    .slice(0, 2)
+                                : 'ST'}
+                            </div>
+                            <div>
+                              <p className="font-bold text-slate-900 text-xs group-hover:text-tide transition">{s.fullName}</p>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                                {s.studentCode && (
+                                  <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 font-semibold">
+                                    ID: {s.studentCode}
+                                  </span>
+                                )}
+                                {s.phone && <span>{s.phone}</span>}
+                                {s.email && <span>{s.email}</span>}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-xs font-bold text-tide group-hover:translate-x-0.5 transition flex items-center gap-1">
+                            Select &rarr;
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

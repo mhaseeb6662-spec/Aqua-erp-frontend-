@@ -116,7 +116,7 @@ export default function CalendarDayView({
           </p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {unscheduledEvents.map((ev) => {
-              const theme = getProgramTheme(ev.programDetails?.calendarColor || 'blue');
+              const theme = getProgramTheme(ev.calendarColor || ev.programDetails?.calendarColor || ev.program?.calendarColor || 'blue');
               return (
                 <div
                   key={ev._id}
@@ -164,7 +164,7 @@ export default function CalendarDayView({
                   ) : (
                     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                       {slotEvents.map((ev) => {
-                        const theme = getProgramTheme(ev.programDetails?.calendarColor || 'blue');
+                        const theme = getProgramTheme(ev.calendarColor || ev.programDetails?.calendarColor || ev.program?.calendarColor || 'blue');
                         const staffNames = Array.isArray(ev.teachers) && ev.teachers.length > 0
                           ? ev.teachers.map((t) => t.fullName).join(', ')
                           : ev.teacher?.fullName || 'Unassigned';
@@ -241,7 +241,7 @@ export default function CalendarDayView({
           ) : (
             <div className="space-y-2.5">
               {events.map((ev) => {
-                const theme = getProgramTheme(ev.programDetails?.calendarColor || 'blue');
+                const theme = getProgramTheme(ev.calendarColor || ev.programDetails?.calendarColor || ev.program?.calendarColor || 'blue');
                 const staffNames = Array.isArray(ev.teachers) && ev.teachers.length > 0
                   ? ev.teachers.map((t) => t.fullName).join(', ')
                   : ev.teacher?.fullName || 'Unassigned';

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { formatAED } from '../../utils/currency';
 import { AlertCircle, Send, DollarSign, Clock, CheckCircle2, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import TransactionReferenceLink from '../../components/finance/TransactionReferenceLink';
 
 export default function OutstandingPayments() {
   const { user, hasPermission } = useAuth();
@@ -105,7 +106,14 @@ export default function OutstandingPayments() {
                 <tbody className="divide-y divide-slate-100">
                   {invoices.map((inv) => (
                     <tr key={inv._id} className="hover:bg-slate-50/50">
-                      <td className="px-6 py-4 font-mono font-bold text-marine">{inv.invoiceNumber}</td>
+                      <td className="px-6 py-4">
+                        <TransactionReferenceLink
+                          type="invoice"
+                          value={inv.invoiceNumber}
+                          targetId={inv._id}
+                          className="text-marine"
+                        />
+                      </td>
                       <td className="px-6 py-4 font-semibold text-slate-700">{inv.customer?.fullName}</td>
                       <td className="px-6 py-4 text-slate-600">{formatAED(inv.totalAmount)}</td>
                       <td className="px-6 py-4 font-bold text-amber-600">{formatAED(inv.balanceDue)}</td>

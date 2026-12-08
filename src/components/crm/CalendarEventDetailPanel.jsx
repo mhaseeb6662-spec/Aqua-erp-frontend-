@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import {
   X, Clock, MapPin, GraduationCap, Search, Trash2, Pencil,
   CheckCircle2, XCircle, MoreVertical, UserPlus, BookOpen, Sparkles, Users, CreditCard, Ship, School, Bus,
+  FileText, Receipt, ExternalLink,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import calendarService from '../../services/calendarService';
 import leadService from '../../services/leadService';
 import customerService from '../../services/customerService';
 import StudentFormModal from './StudentFormModal';
+import OnlineCheckoutModal from '../../pages/finance/OnlineCheckoutModal';
 import {
   CALENDAR_STATUS_STYLES,
   CALENDAR_REGISTRATION_KINDS,
@@ -35,6 +37,8 @@ export default function CalendarEventDetailPanel({
   const [busyId, setBusyId] = useState(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [quickStudentModalOpen, setQuickStudentModalOpen] = useState(false);
+  const [checkoutInvoice, setCheckoutInvoice] = useState(null);
+  const [generatingInvoiceId, setGeneratingInvoiceId] = useState(null);
 
   useEffect(() => {
     setActiveTab('enrolled');
@@ -117,6 +121,19 @@ export default function CalendarEventDetailPanel({
       toast.error('Failed to update attendance.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleGenerateInvoice = async (regId) => {
+    setGeneratingInvoiceId(regId);
+    try {
+      await calendarService.generateRegistrationInvoice(event._id, regId);
+      toast.success('Program invoice generated successfully!');
+      if (onChanged) onChanged();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to generate program invoice.');
+    } finally {
+      setGeneratingInvoiceId(null);
     }
   };
 
@@ -228,7 +245,7 @@ export default function CalendarEventDetailPanel({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                  <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${getProgramTheme(event.programDetails?.calendarColor || 'blue').pill}`}>
+                  <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${getProgramTheme(event.calendarColor || event.programDetails?.calendarColor || event.program?.calendarColor || 'blue').pill}`}>
                     <BookOpen className="h-3 w-3" />
                     {event.programDetails?.category || 'Class'}
                     {event.programDetails?.level ? ` • ${event.programDetails.level}` : ''}
@@ -458,41 +475,94 @@ export default function CalendarEventDetailPanel({
                       </div>
 
                       {/* Controls Bar: Payment Status & Attendance */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <CreditCard className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                          <span
-                            className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${REGISTRATION_PAYMENT_STYLES[reg.autoPaymentStatus || currentPaymentStatus] || 'bg-slate-100 text-slate-800'}`}
-                          >
-                            {(reg.autoPaymentStatus || currentPaymentStatus).toUpperCase()}
-                          </span>
+                      <div className="flex flex-col gap-2 border-t border-slate-100 pt-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <CreditCard className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                            <span
+                              className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${REGISTRATION_PAYMENT_STYLES[reg.autoPaymentStatus || currentPaymentStatus] || 'bg-slate-100 text-slate-800'}`}
+                            >
+                              {(reg.autoPaymentStatus || currentPaymentStatus).toUpperCase()}
+                            </span>
+
+                            {reg.invoice && (
+                              <div className="flex items-center gap-1.5 ml-0.5">
+                                <Link
+                                  to={`/finance/invoices?search=${reg.invoice.invoiceNumber}`}
+                                  className="font-mono text-[11px] font-bold text-marine hover:underline flex items-center gap-0.5 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200"
+                                  title="View Invoice in Finance"
+                                >
+                                  <FileText className="h-3 w-3 text-tide" />
+                                  {reg.invoice.invoiceNumber}
+                                </Link>
+                                <span className="font-extrabold text-slate-800 font-mono text-[11px]">
+                                  AED {reg.invoice.totalAmount?.toLocaleString()}
+                                </span>
+                                {reg.invoice.balanceDue > 0 && reg.invoice.amountPaid > 0 && (
+                                  <span className="text-[10px] font-bold text-rose-600">
+                                    (Due: AED {reg.invoice.balanceDue?.toLocaleString()})
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Quick Actions: Pay Online or Generate Invoice */}
+                          <div className="flex items-center gap-1.5">
+                            {reg.invoice && reg.invoice.balanceDue > 0 && canUpdate && (
+                              <button
+                                type="button"
+                                onClick={() => setCheckoutInvoice(reg.invoice)}
+                                className="flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 text-[10px] font-bold shadow-2xs transition-colors"
+                                title="Open Online Checkout to Pay Program Invoice"
+                              >
+                                <CreditCard className="h-3 w-3" />
+                                Pay / Checkout
+                              </button>
+                            )}
+
+                            {!reg.invoice && activeTab === 'enrolled' && canUpdate && (
+                              <button
+                                type="button"
+                                disabled={generatingInvoiceId === reg._id}
+                                onClick={() => handleGenerateInvoice(reg._id)}
+                                className="flex items-center gap-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-2 py-0.5 text-[10px] font-bold transition-colors"
+                                title="Generate official program invoice"
+                              >
+                                <Receipt className="h-3 w-3" />
+                                {generatingInvoiceId === reg._id ? 'Generating...' : 'Generate Invoice'}
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         {/* Attendance Toggle Buttons */}
-                        <div className="flex items-center gap-1">
-                          <span className="text-[10px] text-slate-500 font-bold mr-1">Attendance:</span>
-                          <button
-                            disabled={!canUpdate || busyId === reg._id}
-                            onClick={() => handleAttendance(reg._id, 'present')}
-                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition-colors ${
-                              reg.attendance === 'present'
-                                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                                : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-emerald-50 hover:text-emerald-800'
-                            }`}
-                          >
-                            Present
-                          </button>
-                          <button
-                            disabled={!canUpdate || busyId === reg._id}
-                            onClick={() => handleAttendance(reg._id, 'absent')}
-                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition-colors ${
-                              reg.attendance === 'absent'
-                                ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-rose-50 hover:text-rose-800'
-                            }`}
-                          >
-                            Absent
-                          </button>
+                        <div className="flex items-center justify-between border-t border-slate-50 pt-1.5">
+                          <span className="text-[10px] text-slate-500 font-bold">Attendance:</span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              disabled={!canUpdate || busyId === reg._id}
+                              onClick={() => handleAttendance(reg._id, 'present')}
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition-colors ${
+                                reg.attendance === 'present'
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-emerald-50 hover:text-emerald-800'
+                              }`}
+                            >
+                              Present
+                            </button>
+                            <button
+                              disabled={!canUpdate || busyId === reg._id}
+                              onClick={() => handleAttendance(reg._id, 'absent')}
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition-colors ${
+                                reg.attendance === 'absent'
+                                  ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                  : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-rose-50 hover:text-rose-800'
+                              }`}
+                            >
+                              Absent
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -510,6 +580,18 @@ export default function CalendarEventDetailPanel({
         onClose={() => setQuickStudentModalOpen(false)}
         onSaved={handleQuickStudentSaved}
       />
+
+      {checkoutInvoice && (
+        <OnlineCheckoutModal
+          invoice={checkoutInvoice}
+          onClose={() => setCheckoutInvoice(null)}
+          onSuccess={() => {
+            setCheckoutInvoice(null);
+            toast.success('Payment completed successfully!');
+            if (onChanged) onChanged();
+          }}
+        />
+      )}
     </>
   );
 }

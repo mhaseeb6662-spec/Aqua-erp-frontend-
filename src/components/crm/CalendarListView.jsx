@@ -48,7 +48,7 @@ export default function CalendarListView({ events = [], onEventClick }) {
               ? `${ev.registrations?.length || 0} / ${ev.capacity || '10'} Seats`
               : 'Unlimited';
 
-            const theme = getProgramTheme(ev.programDetails?.calendarColor || 'blue');
+            const theme = getProgramTheme(ev.calendarColor || ev.programDetails?.calendarColor || ev.program?.calendarColor || 'blue');
             const financialStatus = ev.financialSummary?.aggregateStatus || 'PENDING';
             const financialBadgeStyle = FINANCIAL_STATUS_BADGE_STYLES[financialStatus] || FINANCIAL_STATUS_BADGE_STYLES.PENDING;
             const financialLabel = ev.financialSummary?.statusLabel || financialStatus;

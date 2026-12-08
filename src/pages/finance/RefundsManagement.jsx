@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import financeService from '../../services/financeService';
 import toast from 'react-hot-toast';
@@ -12,8 +13,10 @@ import {
   AlertCircle,
   Receipt,
   AlertTriangle,
+  FileText,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import TransactionReferenceLink from '../../components/finance/TransactionReferenceLink';
 
 export default function RefundsManagement() {
   const { user, hasPermission } = useAuth();
@@ -173,6 +176,12 @@ export default function RefundsManagement() {
             </p>
           </div>
           <div className="flex items-center gap-2.5">
+            <Link
+              to="/finance/refund-documents"
+              className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              <FileText className="h-4 w-4 text-tide" /> Refund PDF Documents
+            </Link>
             <button
               onClick={fetchRefunds}
               className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
@@ -220,9 +229,22 @@ export default function RefundsManagement() {
                 <tbody className="divide-y divide-slate-100">
                   {refunds.map((ref) => (
                     <tr key={ref._id} className="hover:bg-slate-50/50">
-                      <td className="px-6 py-4 font-mono font-bold text-rose-600">{ref.refundId}</td>
-                      <td className="px-6 py-4 font-mono text-slate-600">
-                        {ref.payment?.transactionId || 'Manual Refund'}
+                      <td className="px-6 py-4">
+                        <TransactionReferenceLink
+                          type="refund"
+                          value={ref.refundId}
+                          targetId={ref._id}
+                          className="text-rose-600"
+                        />
+                      </td>
+                      <td className="px-6 py-4">
+                        <TransactionReferenceLink
+                          type="payment"
+                          value={ref.payment?.transactionId}
+                          targetId={ref.payment?._id}
+                          fallbackText="Manual Refund"
+                          className="text-slate-700"
+                        />
                       </td>
                       <td className="px-6 py-4 font-semibold text-slate-700">{ref.customer?.fullName || 'User'}</td>
                       <td className="px-6 py-4 font-bold text-rose-600">-{formatAED(ref.amount)}</td>

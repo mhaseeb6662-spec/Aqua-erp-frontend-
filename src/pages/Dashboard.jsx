@@ -10,7 +10,7 @@ import portalService from '../services/portalService';
 
 const SYSTEM_MODULES = [
   { label: 'Sales CRM & Live Pipeline Tracking', status: 'Operational', desc: 'Inbound leads, multi-stage pipeline, and conversion analytics' },
-  { label: 'Finance, Invoicing & Multi-Gateway Checkout', status: 'Operational', desc: 'Automated invoices, Tabby, PayTabs, TotalPay & Tax Receipts' },
+  { label: 'Finance, Invoicing & Multi-Gateway Checkout', status: 'Operational', desc: 'Automated invoices, PayTabs, Tabby & Tax Receipts' },
   { label: 'Class Scheduling & Branch Operations', status: 'Operational', desc: 'Daily calendars, trainer rosters, and student attendance' },
   { label: 'Student & Parent Self-Service Portals', status: 'Operational', desc: 'Online booking, progress reports, and receipt downloads' },
   { label: 'Fleet & Equipment Safety Compliance', status: 'Operational', desc: 'Vessel logs, safety checklists, and incident reporting' },

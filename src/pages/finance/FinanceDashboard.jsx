@@ -105,7 +105,7 @@ export default function FinanceDashboard() {
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Invoices & Receipts</p>
                   <p className="mt-1 font-display text-2xl font-bold text-marine">
-                    {metrics?.invoicesCount || 0} / {metrics?.paymentsCount || 0}
+                    {metrics?.invoicesCount || 0} / {metrics?.receiptsCount !== undefined ? metrics.receiptsCount : (metrics?.paymentsCount || 0)}
                   </p>
                   <span className="mt-1 text-xs text-slate-400">Completed Transactions</span>
                 </div>
@@ -205,7 +205,7 @@ export default function FinanceDashboard() {
                     <div key={cat.name} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs font-semibold">
                         <span className="text-slate-700">{cat.name}</span>
-                        <span className="text-marine">AED {cat.amount?.toLocaleString()} ({cat.percentage}%)</span>
+                        <span className="text-marine">{formatAED(cat.amount)} ({cat.percentage}%)</span>
                       </div>
                       <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
                         <div

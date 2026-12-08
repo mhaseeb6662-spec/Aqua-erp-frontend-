@@ -36,10 +36,20 @@ import CoachStudents from './pages/coach/CoachStudents';
 import FinanceDashboard from './pages/finance/FinanceDashboard';
 import FinancialReports from './pages/finance/FinancialReports';
 import Invoices from './pages/finance/Invoices';
+import ManualInvoiceCreate from './pages/finance/ManualInvoiceCreate';
+import InvoiceEdit from './pages/finance/InvoiceEdit';
+import TaxManagement from './pages/finance/TaxManagement';
+import PaymentMethodSelection from './pages/finance/PaymentMethodSelection';
+import PaymentLinkSharing from './pages/finance/PaymentLinkSharing';
+import LeadPaymentAutomation from './pages/finance/LeadPaymentAutomation';
+import MultiProgramRevenueReports from './pages/finance/MultiProgramRevenueReports';
 import OutstandingPayments from './pages/finance/OutstandingPayments';
 import PaymentsTracking from './pages/finance/PaymentsTracking';
 import ReceiptsManagement from './pages/finance/ReceiptsManagement';
 import RefundsManagement from './pages/finance/RefundsManagement';
+import RefundPdfDocuments from './pages/finance/RefundPdfDocuments';
+import TransactionReferenceDetail from './pages/finance/TransactionReferenceDetail';
+import TransactionTraceability from './pages/finance/TransactionTraceability';
 
 // Operations
 import OperationsDashboard from './pages/operations/OperationsDashboard';
@@ -75,9 +85,44 @@ import ProgramCatalogue from './pages/portal/ProgramCatalogue';
 import Schedule from './pages/portal/Schedule';
 import StudentDashboard from './pages/portal/StudentDashboard';
 import StudentProfile from './pages/portal/StudentProfile';
+import PublicPaymentLinkPage from './pages/portal/PublicPaymentLinkPage';
+
+// Memberships (Addition-Only Module)
+import MembershipDashboard from './pages/memberships/MembershipDashboard';
+import MembershipsList from './pages/memberships/MembershipsList';
+import AddMembership from './pages/memberships/AddMembership';
+import EditMembership from './pages/memberships/EditMembership';
+import MembershipDetails from './pages/memberships/MembershipDetails';
+import MembershipPackagesList from './pages/memberships/MembershipPackagesList';
+import AddMembershipPackage from './pages/memberships/AddMembershipPackage';
+import EditMembershipPackage from './pages/memberships/EditMembershipPackage';
+import MembershipPackageDetails from './pages/memberships/MembershipPackageDetails';
+import MembershipProgress from './pages/memberships/MembershipProgress';
+import AssignmentProgressDetail from './pages/memberships/AssignmentProgressDetail';
+import AssignMembershipPackage from './pages/memberships/AssignMembershipPackage';
+import StudentMembershipView from './pages/memberships/StudentMembershipView';
+
+// Student Credit Wallet (Addition-Only Module)
+import CreditWalletsList from './pages/creditWallets/CreditWalletsList';
+import CreditWalletDetails from './pages/creditWallets/CreditWalletDetails';
+import AddCreditToWallet from './pages/creditWallets/AddCreditToWallet';
+import CreditTransactionHistory from './pages/creditWallets/CreditTransactionHistory';
+import CreditTransactionDetails from './pages/creditWallets/CreditTransactionDetails';
+import ApplyCreditToInvoice from './pages/creditWallets/ApplyCreditToInvoice';
+import CreditWalletReports from './pages/creditWallets/CreditWalletReports';
+
+// Dedicated Expenses Management (Addition-Only Module)
+import ExpensesList from './pages/expenses/ExpensesList';
+import ExpenseForm from './pages/expenses/ExpenseForm';
+import ExpenseDetails from './pages/expenses/ExpenseDetails';
+import ExpenseCategories from './pages/expenses/ExpenseCategories';
+import ExpenseHistory from './pages/expenses/ExpenseHistory';
+import ExpenseDashboard from './pages/expenses/ExpenseDashboard';
+import ExpenseReports from './pages/expenses/ExpenseReports';
 
 import { useAuth } from './context/AuthContext';
 import { ImagePreviewProvider } from './context/ImagePreviewContext';
+import { TransactionModalProvider } from './context/TransactionModalContext';
 import Loader from './components/common/Loader';
 
 function RootRedirect() {
@@ -98,7 +143,8 @@ function RootRedirect() {
 export default function App() {
   return (
     <ImagePreviewProvider>
-      <Toaster position="top-right" />
+      <TransactionModalProvider>
+        <Toaster position="top-right" />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
@@ -107,6 +153,10 @@ export default function App() {
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
+
+        {/* Public Payment Link Checkout */}
+        <Route path="/l/:token" element={<PublicPaymentLinkPage />} />
+        <Route path="/pay/:token" element={<PublicPaymentLinkPage />} />
 
         {/* 1. Super Admin & Core Management Portal */}
         <Route path="/dashboard" element={<ProtectedRoute forbidRoles={['student', 'parent']}><Dashboard /></ProtectedRoute>} />
@@ -138,11 +188,24 @@ export default function App() {
         {/* 4. Finance & Billing */}
         <Route path="/finance/dashboard" element={<ProtectedRoute permission={['finance:reports:view', 'finance:invoices:view']}><FinanceDashboard /></ProtectedRoute>} />
         <Route path="/finance/reports" element={<ProtectedRoute permission="finance:reports:view"><FinancialReports /></ProtectedRoute>} />
+        <Route path="/finance/reports/multi-program" element={<ProtectedRoute permission="finance:reports:view"><MultiProgramRevenueReports /></ProtectedRoute>} />
         <Route path="/finance/invoices" element={<ProtectedRoute permission="finance:invoices:view"><Invoices /></ProtectedRoute>} />
+        <Route path="/finance/invoices/manual-create" element={<ProtectedRoute permission="finance:invoices:create"><ManualInvoiceCreate /></ProtectedRoute>} />
+        <Route path="/finance/invoices/edit" element={<ProtectedRoute permission="finance:invoices:update"><InvoiceEdit /></ProtectedRoute>} />
+        <Route path="/finance/invoices/:id/edit" element={<ProtectedRoute permission="finance:invoices:update"><InvoiceEdit /></ProtectedRoute>} />
+        <Route path="/finance/tax-management" element={<ProtectedRoute permission="core:settings:manage"><TaxManagement /></ProtectedRoute>} />
+        <Route path="/finance/payment-methods" element={<ProtectedRoute permission={['finance:payments:view', 'core:settings:manage']}><PaymentMethodSelection /></ProtectedRoute>} />
+        <Route path="/finance/payment-link-sharing" element={<ProtectedRoute permission={['finance:payments:process', 'finance:invoices:view']}><PaymentLinkSharing /></ProtectedRoute>} />
+        <Route path="/finance/lead-payment-automation" element={<ProtectedRoute permission={['core:settings:manage', 'crm:leads:view']}><LeadPaymentAutomation /></ProtectedRoute>} />
         <Route path="/finance/outstanding" element={<ProtectedRoute permission="finance:invoices:view"><OutstandingPayments /></ProtectedRoute>} />
         <Route path="/finance/payments" element={<ProtectedRoute permission="finance:payments:view"><PaymentsTracking /></ProtectedRoute>} />
         <Route path="/finance/receipts" element={<ProtectedRoute permission="finance:receipts:view"><ReceiptsManagement /></ProtectedRoute>} />
         <Route path="/finance/refunds" element={<ProtectedRoute permission={['finance:refunds:manage', 'finance:payments:view']}><RefundsManagement /></ProtectedRoute>} />
+        <Route path="/finance/refund-documents" element={<ProtectedRoute permission={['finance:refunds:manage', 'finance:payments:view', 'finance:receipts:view']}><RefundPdfDocuments /></ProtectedRoute>} />
+        <Route path="/finance/transactions/:type/:ref" element={<ProtectedRoute permission={['finance:invoices:view', 'finance:payments:view', 'finance:refunds:manage', 'finance:receipts:view']}><TransactionReferenceDetail /></ProtectedRoute>} />
+        <Route path="/finance/transactions/:ref" element={<ProtectedRoute permission={['finance:invoices:view', 'finance:payments:view', 'finance:refunds:manage', 'finance:receipts:view']}><TransactionReferenceDetail /></ProtectedRoute>} />
+        <Route path="/finance/traceability" element={<ProtectedRoute permission={['finance:invoices:view', 'finance:payments:view', 'finance:refunds:manage']}><TransactionTraceability /></ProtectedRoute>} />
+        <Route path="/finance/traceability/:type/:ref" element={<ProtectedRoute permission={['finance:invoices:view', 'finance:payments:view', 'finance:refunds:manage']}><TransactionTraceability /></ProtectedRoute>} />
 
         {/* 5. Operations & Fleet */}
         <Route path="/operations/dashboard" element={<ProtectedRoute permission={['operations:dashboard:view', 'portal:schedule:view']}><OperationsDashboard /></ProtectedRoute>} />
@@ -186,8 +249,44 @@ export default function App() {
         <Route path="/branch-selection" element={<ProtectedRoute><BranchSelection /></ProtectedRoute>} />
         <Route path="/documents" element={<ProtectedRoute><Documents /></ProtectedRoute>} />
 
+        {/* 10. Membership Management Module (Addition-Only) */}
+        <Route path="/memberships/dashboard" element={<ProtectedRoute permission="memberships:view"><MembershipDashboard /></ProtectedRoute>} />
+        <Route path="/memberships/assign" element={<ProtectedRoute permission="memberships:update"><AssignMembershipPackage /></ProtectedRoute>} />
+        <Route path="/memberships/student-view" element={<ProtectedRoute permission="memberships:view"><StudentMembershipView /></ProtectedRoute>} />
+        <Route path="/memberships/student-view/:studentId" element={<ProtectedRoute permission="memberships:view"><StudentMembershipView /></ProtectedRoute>} />
+        <Route path="/memberships/progress" element={<ProtectedRoute permission="memberships:view"><MembershipProgress /></ProtectedRoute>} />
+        <Route path="/memberships/assignments/:assignmentId/progress" element={<ProtectedRoute permission="memberships:view"><AssignmentProgressDetail /></ProtectedRoute>} />
+        <Route path="/memberships/packages" element={<ProtectedRoute permission="memberships:view"><MembershipPackagesList /></ProtectedRoute>} />
+        <Route path="/memberships/packages/new" element={<ProtectedRoute permission="memberships:create"><AddMembershipPackage /></ProtectedRoute>} />
+        <Route path="/memberships/packages/:id/edit" element={<ProtectedRoute permission="memberships:update"><EditMembershipPackage /></ProtectedRoute>} />
+        <Route path="/memberships/packages/:id" element={<ProtectedRoute permission="memberships:view"><MembershipPackageDetails /></ProtectedRoute>} />
+        <Route path="/memberships" element={<ProtectedRoute permission="memberships:view"><MembershipsList /></ProtectedRoute>} />
+        <Route path="/memberships/new" element={<ProtectedRoute permission="memberships:create"><AddMembership /></ProtectedRoute>} />
+        <Route path="/memberships/:id" element={<ProtectedRoute permission="memberships:view"><MembershipDetails /></ProtectedRoute>} />
+        <Route path="/memberships/:id/edit" element={<ProtectedRoute permission="memberships:update"><EditMembership /></ProtectedRoute>} />
+
+        {/* 11. Student Credit Wallet Module (Addition-Only) */}
+        <Route path="/credit-wallets" element={<ProtectedRoute permission="credit-wallets:view"><CreditWalletsList /></ProtectedRoute>} />
+        <Route path="/credit-wallets/add-credit" element={<ProtectedRoute permission="credit-wallets:add-credit"><AddCreditToWallet /></ProtectedRoute>} />
+        <Route path="/credit-wallets/apply-credit" element={<ProtectedRoute permission="credit-wallets:add-credit"><ApplyCreditToInvoice /></ProtectedRoute>} />
+        <Route path="/credit-wallets/reports" element={<ProtectedRoute permission="credit-wallets:view"><CreditWalletReports /></ProtectedRoute>} />
+        <Route path="/credit-wallets/history" element={<ProtectedRoute permission="credit-wallets:view"><CreditTransactionHistory /></ProtectedRoute>} />
+        <Route path="/credit-wallets/transactions/:id" element={<ProtectedRoute permission="credit-wallets:view"><CreditTransactionDetails /></ProtectedRoute>} />
+        <Route path="/credit-wallets/:id" element={<ProtectedRoute permission="credit-wallets:view"><CreditWalletDetails /></ProtectedRoute>} />
+
+        {/* 12. Dedicated Expenses Management Module (Addition-Only) */}
+        <Route path="/expenses" element={<ProtectedRoute permission="expenses:view"><ExpensesList /></ProtectedRoute>} />
+        <Route path="/expenses/dashboard" element={<ProtectedRoute permission="expenses:view"><ExpenseDashboard /></ProtectedRoute>} />
+        <Route path="/expenses/reports" element={<ProtectedRoute permission="expenses:view"><ExpenseReports /></ProtectedRoute>} />
+        <Route path="/expenses/categories" element={<ProtectedRoute permission="expenses:view"><ExpenseCategories /></ProtectedRoute>} />
+        <Route path="/expenses/history" element={<ProtectedRoute permission="expenses:view"><ExpenseHistory /></ProtectedRoute>} />
+        <Route path="/expenses/new" element={<ProtectedRoute permission="expenses:create"><ExpenseForm /></ProtectedRoute>} />
+        <Route path="/expenses/:id" element={<ProtectedRoute permission="expenses:view"><ExpenseDetails /></ProtectedRoute>} />
+        <Route path="/expenses/:id/edit" element={<ProtectedRoute permission="expenses:update"><ExpenseForm /></ProtectedRoute>} />
+
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </TransactionModalProvider>
     </ImagePreviewProvider>
   );
 }

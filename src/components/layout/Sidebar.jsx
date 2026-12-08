@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Users, ShieldCheck, Waves, X, Anchor,
   Contact2, KanbanSquare, UserSquare2, Users2, BarChart3, Zap, CalendarDays,
   CreditCard, FileText, Banknote, Receipt, DollarSign, Wallet, GraduationCap, Ship, ShieldAlert, HardHat,
-  TrendingUp, Activity, Award, Building, Layers, Bell, UserCircle
+  TrendingUp, Activity, Award, Building, Layers, Bell, UserCircle, PlusCircle, History
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import AcademyLogo from '../common/AcademyLogo';
@@ -102,19 +102,55 @@ const ADMIN_STAFF_SECTIONS = [
     items: [
       { to: '/finance/dashboard', label: 'Finance Dashboard', icon: Wallet, permission: 'finance:reports:view' },
       { to: '/finance/invoices', label: 'Invoices', icon: FileText, permission: 'finance:invoices:view' },
+      { to: '/finance/invoices/manual-create', label: 'Manual Invoice', icon: PlusCircle, permission: 'finance:invoices:create' },
+      { to: '/finance/invoices/edit', label: 'Edit Invoices', icon: FileText, permission: 'finance:invoices:update' },
       { to: '/finance/outstanding', label: 'Outstanding Payments', icon: CreditCard, permission: 'finance:invoices:view' },
       { to: '/finance/payments', label: 'Payment Tracking', icon: Banknote, permission: 'finance:payments:view' },
+      { to: '/finance/payment-methods', label: 'Payment Methods', icon: CreditCard, permission: ['finance:payments:view', 'core:settings:manage'] },
+      { to: '/finance/payment-link-sharing', label: 'Payment Link Sharing', icon: Receipt, permission: ['finance:payments:process', 'finance:invoices:view'] },
+      { to: '/finance/lead-payment-automation', label: 'Lead Payment Automation', icon: Zap, permission: ['core:settings:manage', 'crm:leads:view'] },
       { to: '/finance/receipts', label: 'Receipts', icon: Receipt, permission: 'finance:receipts:view' },
       { to: '/finance/refunds', label: 'Refunds', icon: DollarSign, permission: 'finance:refunds:manage' },
+      { to: '/finance/refund-documents', label: 'Refund PDF Documents', icon: FileText, permission: ['finance:refunds:manage', 'finance:payments:view'] },
+      { to: '/finance/traceability', label: 'Transaction Traceability', icon: Activity, permission: 'finance:invoices:view' },
+      { to: '/finance/tax-management', label: 'Tax Management', icon: Layers, permission: 'core:settings:manage' },
       { to: '/finance/reports', label: 'Financial Reports', icon: BarChart3, permission: 'finance:reports:view' },
+      { to: '/finance/reports/multi-program', label: 'Program & Date Reports', icon: BarChart3, permission: 'finance:reports:view' },
     ],
   },
   {
     title: 'Academy Management',
     items: [
       { to: '/programs', label: 'Programs Catalogue', icon: GraduationCap, permission: 'portal:programs:view' },
+      { to: '/memberships/dashboard', label: 'Membership Dashboard', icon: BarChart3, permission: 'memberships:view' },
+      { to: '/memberships', label: 'Memberships', icon: Award, permission: 'memberships:view' },
+      { to: '/memberships/packages', label: 'Membership Packages', icon: Layers, permission: 'memberships:view' },
+      { to: '/memberships/assign', label: 'Assign Membership', icon: Users, permission: 'memberships:update' },
+      { to: '/memberships/student-view', label: 'Student Memberships', icon: UserCircle, permission: 'memberships:view' },
+      { to: '/memberships/progress', label: 'Program Progress', icon: TrendingUp, permission: 'memberships:view' },
       { to: '/schedule', label: 'Academy Schedule', icon: CalendarDays, permission: 'portal:schedule:view' },
       { to: '/bookings', label: 'All Bookings', icon: FileText, permission: 'portal:bookings:view' },
+    ],
+  },
+  {
+    title: 'Student Credit Wallet',
+    items: [
+      { to: '/credit-wallets', label: 'Credit Wallets', icon: Wallet, permission: 'credit-wallets:view' },
+      { to: '/credit-wallets/add-credit', label: 'Add Wallet Credit', icon: PlusCircle, permission: 'credit-wallets:add-credit' },
+      { to: '/credit-wallets/apply-credit', label: 'Apply Credit to Invoice', icon: CreditCard, permission: 'credit-wallets:add-credit' },
+      { to: '/credit-wallets/history', label: 'Credit History', icon: History, permission: 'credit-wallets:view' },
+      { to: '/credit-wallets/reports', label: 'Credit Reports & Statements', icon: BarChart3, permission: 'credit-wallets:view' },
+    ],
+  },
+  {
+    title: 'Expenses Management',
+    items: [
+      { to: '/expenses/dashboard', label: 'Expense Dashboard', icon: BarChart3, permission: 'expenses:view' },
+      { to: '/expenses/reports', label: 'Expense Reports', icon: FileText, permission: 'expenses:view' },
+      { to: '/expenses', label: 'Expenses', icon: Receipt, permission: 'expenses:view' },
+      { to: '/expenses/new', label: 'Add Expense', icon: PlusCircle, permission: 'expenses:create' },
+      { to: '/expenses/categories', label: 'Expense Categories', icon: Layers, permission: 'expenses:view' },
+      { to: '/expenses/history', label: 'Expense History', icon: History, permission: 'expenses:view' },
     ],
   },
   {

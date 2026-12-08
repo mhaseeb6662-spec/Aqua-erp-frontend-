@@ -41,17 +41,22 @@ export default function PaymentLinkModal({ open, onClose, onSaved, customerId })
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="label-field">Amount (PKR)</label>
-            <input
-              required
-              type="number"
-              min="1"
-              step="0.01"
-              className="input-field"
-              placeholder="e.g. 25000"
-              value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: e.target.value })}
-            />
+            <label className="label-field">Amount (Dirhams / AED) *</label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                AED
+              </span>
+              <input
+                required
+                type="number"
+                min="1"
+                step="0.01"
+                className="input-field !pl-14"
+                placeholder="e.g. 750"
+                value={form.amount}
+                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              />
+            </div>
           </div>
           <div>
             <label className="label-field">Description</label>
