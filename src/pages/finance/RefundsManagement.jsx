@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import financeService from '../../services/financeService';
+import refundPdfService from '../../services/refundPdfService';
 import toast from 'react-hot-toast';
 import { formatAED } from '../../utils/currency';
 import {
@@ -14,6 +15,8 @@ import {
   Receipt,
   AlertTriangle,
   FileText,
+  Download,
+  Eye,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import TransactionReferenceLink from '../../components/finance/TransactionReferenceLink';
@@ -36,6 +39,32 @@ export default function RefundsManagement() {
   const [refundAmount, setRefundAmount] = useState('');
   const [reason, setReason] = useState('Customer requested schedule cancellation');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pdfBusyKey, setPdfBusyKey] = useState('');
+
+  const handleRefundPdf = async (refund, mode = 'download') => {
+    setPdfBusyKey(`${mode}:${refund._id}`);
+    try {
+      const res = await refundPdfService.downloadPdf(refund._id, { mode });
+      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const blobUrl = window.URL.createObjectURL(blob);
+      if (mode === 'preview') {
+        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = `Refund-${refund.refundId || refund._id}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        toast.success(`Refund PDF (${refund.refundId}) downloaded`);
+      }
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 15000);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to generate refund PDF');
+    } finally {
+      setPdfBusyKey('');
+    }
+  };
 
   // Fetch processed refunds table
   const fetchRefunds = async () => {
@@ -224,6 +253,7 @@ export default function RefundsManagement() {
                     <th className="px-6 py-4">Reason</th>
                     <th className="px-6 py-4">Processed Date</th>
                     <th className="px-6 py-4">Status</th>
+                    <th className="px-6 py-4 text-right">PDF Document</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -254,6 +284,28 @@ export default function RefundsManagement() {
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                           <CheckCircle2 className="h-3 w-3" /> {ref.status}
                         </span>
+                      </td>
+                      <td className="px-6 py-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={pdfBusyKey === `preview:${ref._id}`}
+                            onClick={() => handleRefundPdf(ref, 'preview')}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                            title="Preview Refund PDF"
+                          >
+                            <Eye className="h-3.5 w-3.5 text-tide" /> Preview
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pdfBusyKey === `download:${ref._id}`}
+                            onClick={() => handleRefundPdf(ref, 'download')}
+                            className="inline-flex items-center gap-1 rounded-lg bg-marine px-2.5 py-1 text-xs font-semibold text-white hover:bg-marine-dark disabled:opacity-50"
+                            title="Download Individual Refund PDF"
+                          >
+                            <Download className="h-3.5 w-3.5" /> PDF
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import financeService from '../../services/financeService';
 import userService from '../../services/userService';
 import portalService from '../../services/portalService';
 import customerService from '../../services/customerService';
+import taxManagementService from '../../services/taxManagementService';
+import paymentMethodService from '../../services/paymentMethodService';
+import creditWalletService from '../../services/creditWalletService';
+import paymentLinkShareService from '../../services/paymentLinkShareService';
 import OnlineCheckoutModal from './OnlineCheckoutModal';
 import RecordPaymentModal from './RecordPaymentModal';
 import StatusOverrideModal from './StatusOverrideModal';
@@ -14,13 +18,15 @@ import toast from 'react-hot-toast';
 import { formatAED } from '../../utils/currency';
 import {
   FileText, Plus, Pencil, Search, Filter, Printer, Download, Send, CreditCard,
-  CheckCircle2, AlertCircle, Clock, X, ShieldAlert, Trash2, Tag, Info, User, Check, UserPlus, Loader2
+  CheckCircle2, AlertCircle, Clock, X, ShieldAlert, Trash2, Tag, Info, User, Check, UserPlus, Loader2,
+  Copy, Mail, MessageCircle, Wallet, Link2, ArrowLeft
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import AcademyLogo from '../../components/common/AcademyLogo';
 import html2pdf from 'html2pdf.js';
 
 export default function Invoices() {
+  const navigate = useNavigate();
   const { user, hasPermission } = useAuth();
   const [invoices, setInvoices] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -55,6 +61,9 @@ export default function Invoices() {
   const [staffMembers, setStaffMembers] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [activeTaxConfigs, setActiveTaxConfigs] = useState([]);
+  const [defaultTaxRate, setDefaultTaxRate] = useState(0);
+  const [paymentMethods, setPaymentMethods] = useState([]);
 
   // Create Invoice Form State (matching client reference)
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -70,6 +79,18 @@ export default function Invoices() {
   const [notes, setNotes] = useState('Thank you for choosing Aqua Fishing Academy.');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Tax, Credit Wallet, Payment Method, Link Share & Calendar prefill states
+  const [selectedTaxConfigId, setSelectedTaxConfigId] = useState('');
+  const [studentWallet, setStudentWallet] = useState(null);
+  const [loadingWallet, setLoadingWallet] = useState(false);
+  const [applyCreditAmount, setApplyCreditAmount] = useState('');
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('');
+  const [paymentMethodConfigId, setPaymentMethodConfigId] = useState('');
+  const [generatePaymentLink, setGeneratePaymentLink] = useState(true);
+  const [calendarContext, setCalendarContext] = useState(null);
+  const [sharingBusyKey, setSharingBusyKey] = useState('');
+  const [activeShareLink, setActiveShareLink] = useState(null);
+
   const fetchInvoices = async () => {
     setIsLoading(true);
     try {
@@ -84,11 +105,13 @@ export default function Invoices() {
 
   const loadCreateData = async () => {
     try {
-      const [uRes, pRes, bRes, cRes] = await Promise.all([
+      const [uRes, pRes, bRes, cRes, taxRes, pmRes] = await Promise.all([
         userService.getUsers({ limit: 100 }),
         portalService.getPrograms(),
         portalService.getBranches(),
         customerService.getCustomers({ limit: 50 }),
+        taxManagementService.getConfigs({ status: 'Active' }).catch(() => ({ data: { data: { configurations: [] } } })),
+        paymentMethodService.getConfigs({ status: 'Active' }).catch(() => ({ data: { data: { methods: [] } } })),
       ]);
       const usersList = uRes.data?.data || [];
       const customersList = cRes.data?.data || [];
@@ -112,12 +135,57 @@ export default function Invoices() {
       }
       setStudents(merged);
 
-      setPrograms(pRes.data?.data || []);
+      const progsList = pRes.data?.data || [];
+      setPrograms(progsList);
       setBranches(bRes.data?.data || []);
+
+      const activeTaxes = taxRes.data?.data?.configurations || [];
+      setActiveTaxConfigs(activeTaxes);
+      const topTaxRate = activeTaxes.length > 0 ? Number(activeTaxes[0].taxRate) || 0 : 0;
+      const topTaxId = activeTaxes.length > 0 ? activeTaxes[0]._id : '';
+      setDefaultTaxRate(topTaxRate);
+      setSelectedTaxConfigId(topTaxId);
+
+      const activeMethods = pmRes.data?.data?.methods || [];
+      setPaymentMethods(activeMethods);
+
+      return { students: merged, programs: progsList, topTaxRate, topTaxId, activeMethods };
     } catch (err) {
       console.error('Error loading invoice form data:', err);
+      return null;
     }
   };
+
+  useEffect(() => {
+    const stuId = selectedStudent?._id;
+    if (!stuId) {
+      setStudentWallet(null);
+      setApplyCreditAmount('');
+      return;
+    }
+    let cancelled = false;
+    setLoadingWallet(true);
+    creditWalletService
+      .getStudentCreditContext(stuId)
+      .then((res) => {
+        if (cancelled) return;
+        const w = res.data?.data?.wallet || null;
+        setStudentWallet(w);
+        setApplyCreditAmount('');
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStudentWallet(null);
+          setApplyCreditAmount('');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingWallet(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedStudent?._id]);
 
   useEffect(() => {
     if (!showStudentPicker) return;
@@ -178,17 +246,27 @@ export default function Invoices() {
   useEffect(() => {
     fetchInvoices();
 
-    // Check if returned from payment gateway
     const params = new URLSearchParams(window.location.search);
     if (params.get('totalpay_success') === 'true' || params.get('paytabs_success') === 'true' || params.get('tabby_success') === 'true') {
       const gw = params.get('totalpay_success') ? 'TotalPay' : (params.get('paytabs_success') ? 'PayTabs' : 'Tabby');
       toast.success(`Payment completed via ${gw}! Invoices refreshed.`);
       window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('openCreate') === '1') {
+      const stuId = params.get('studentId') || '';
+      const progId = params.get('programId') || '';
+      const calEventId = params.get('calendarEventId') || '';
+      const regId = params.get('registrationId') || '';
+      handleOpenCreateModal({ prefillStudentId: stuId, prefillProgramId: progId, calendarEventId: calEventId, registrationId: regId });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('search')) {
+      setSearchTerm(params.get('search'));
     }
   }, []);
 
-  const handleOpenCreateModal = () => {
-    loadCreateData();
+  const handleOpenCreateModal = async (prefill = {}) => {
+    const loaded = await loadCreateData();
+    const initTaxRate = loaded?.topTaxRate ?? defaultTaxRate ?? 0;
+
     // Unique 4-digit invoice suffix matching reference format (e.g. AFA-6838)
     const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString();
     setInvoiceSuffix(randomSuffix);
@@ -201,27 +279,55 @@ export default function Invoices() {
     setDueDate(dueStr);
 
     setInvoicedById(user?._id || user?.id || '');
-    setSelectedStudent(null);
     setStudentSearchTerm('');
     setShowStudentPicker(false);
+    setApplyCreditAmount('');
+    setSelectedPaymentMethod('');
+    setPaymentMethodConfigId('');
+    setGeneratePaymentLink(true);
+    setCalendarContext(
+      prefill?.calendarEventId
+        ? { calendarEventId: prefill.calendarEventId, registrationId: prefill.registrationId || '' }
+        : null
+    );
 
-    // Initial Line Item
+    if (prefill?.prefillStudentId) {
+      const stu = (loaded?.students || students).find(
+        (s) => String(s._id) === String(prefill.prefillStudentId)
+      );
+      setSelectedStudent(stu || null);
+      if (!stu && prefill.prefillStudentId) {
+        customerService
+          .getCustomer(prefill.prefillStudentId)
+          .then((r) => {
+            if (r.data?.data) setSelectedStudent(r.data.data);
+          })
+          .catch(() => {});
+      }
+    } else {
+      setSelectedStudent(null);
+    }
+
+    const prefillProg = prefill?.prefillProgramId
+      ? (loaded?.programs || programs).find((p) => String(p._id) === String(prefill.prefillProgramId))
+      : null;
+
     setLineItems([
       {
         id: Date.now(),
-        item: 'Professional Angling Masterclass',
+        item: prefillProg?.title || 'Professional Angling Masterclass',
         quantity: 1,
-        unitPrice: 1200,
+        unitPrice: prefillProg ? Number(prefillProg.price || 0) : 1200,
         showDiscount: false,
         discountType: 'fixed',
         discountValue: 0,
         showValidity: false,
         validity: '',
-        showDescription: false,
-        description: 'Comprehensive maritime & coastal angling instruction.',
-        showTax: false,
-        taxRate: 5,
-        program: '',
+        showDescription: Boolean(prefillProg?.description),
+        description: prefillProg?.description || 'Comprehensive maritime & coastal angling instruction.',
+        showTax: initTaxRate > 0,
+        taxRate: initTaxRate,
+        program: prefillProg?._id || '',
       },
     ]);
 
@@ -249,8 +355,8 @@ export default function Invoices() {
         validity: '',
         showDescription: false,
         description: '',
-        showTax: false,
-        taxRate: 5,
+        showTax: defaultTaxRate > 0,
+        taxRate: defaultTaxRate,
         program: '',
       },
     ]);
@@ -264,7 +370,11 @@ export default function Invoices() {
 
   const handleToggleItemOption = (index, field) => {
     const updated = [...lineItems];
-    updated[index][field] = !updated[index][field];
+    const nextVal = !updated[index][field];
+    updated[index][field] = nextVal;
+    if (field === 'showTax') {
+      updated[index].taxRate = nextVal ? (defaultTaxRate || activeTaxConfigs[0]?.taxRate || 0) : 0;
+    }
     setLineItems(updated);
   };
 
@@ -298,11 +408,12 @@ export default function Invoices() {
       }
     }
     const taxable = Math.max(0, base - discAmount);
-    const rate = item.showTax ? Number(item.taxRate) || 0 : 5; // default 5% VAT in UAE
+    const rate = item.showTax ? Math.max(0, Number(item.taxRate) || 0) : 0;
     const tax = (taxable * rate) / 100;
     const total = taxable + tax;
     return {
       ...item,
+      effectiveTaxRate: rate,
       baseAmount: base,
       discountAmount: discAmount,
       taxableAmount: taxable,
@@ -319,6 +430,13 @@ export default function Invoices() {
   const formTotalTax = calculatedItems.reduce((sum, item) => sum + item.taxAmount, 0);
   const formRounding = Number(roundingAdjustment) || 0;
   const formGrandTotal = Math.max(0, formTotalExcludingTax + formTotalTax + formRounding);
+  const availableCredit = Math.max(0, Number(studentWallet?.availableCredit) || 0);
+  const requestedCredit = Math.min(
+    Math.max(0, Number(applyCreditAmount) || 0),
+    availableCredit,
+    formGrandTotal
+  );
+  const formNetPayable = Math.max(0, formGrandTotal - requestedCredit);
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
@@ -337,15 +455,26 @@ export default function Invoices() {
       }
     }
 
+    const topProgram = calculatedItems.find((it) => it.program)?.program || undefined;
+    const overallTaxRate = calculatedItems[0]?.effectiveTaxRate ?? defaultTaxRate ?? 0;
+
     setIsSubmitting(true);
     try {
       const payload = {
         studentId: selectedStudent._id,
         customerId: selectedStudent._id,
+        programId: topProgram,
         invoicedById: invoicedById || user?._id || user?.id,
         customInvoiceNumber: invoiceSuffix ? `AFA-${invoiceSuffix.trim()}` : undefined,
         issuedDate: issueDate,
         dueDate: dueDate,
+        taxConfigId: selectedTaxConfigId || undefined,
+        applyCreditAmount: requestedCredit > 0 ? requestedCredit : undefined,
+        selectedPaymentMethod: selectedPaymentMethod || undefined,
+        paymentMethodConfigId: paymentMethodConfigId || undefined,
+        generatePaymentLink: Boolean(generatePaymentLink && formNetPayable > 0 && selectedPaymentMethod),
+        calendarEventId: calendarContext?.calendarEventId || undefined,
+        registrationId: calendarContext?.registrationId || undefined,
         lineItems: calculatedItems.map((it) => ({
           item: it.item.trim(),
           description: it.showDescription ? it.description.trim() : '',
@@ -359,7 +488,7 @@ export default function Invoices() {
               }
             : undefined,
           validity: it.showValidity && it.validity ? it.validity : undefined,
-          taxRate: it.showTax ? Number(it.taxRate) || 0 : 5,
+          taxRate: it.effectiveTaxRate,
           program: it.program || undefined,
         })),
         coupon:
@@ -370,7 +499,7 @@ export default function Invoices() {
               }
             : undefined,
         roundingAdjustment: formRounding,
-        taxRate: 5,
+        taxRate: overallTaxRate,
         notes,
       };
 
@@ -380,6 +509,7 @@ export default function Invoices() {
       await fetchInvoices();
       if (res.data?.data) {
         setSelectedInvoice(res.data.data);
+        setActiveShareLink(res.data.data.paymentLink || (res.data.data.paymentUrl ? { paymentUrl: res.data.data.paymentUrl } : null));
         setShowDetailModal(true);
       }
     } catch (err) {
@@ -387,6 +517,77 @@ export default function Invoices() {
       toast.error(err.response?.data?.message || 'Failed to create invoice');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const resolveOrCreateInvoiceShareLink = async (inv) => {
+    const provider = ['PayTabs', 'TotalPay', 'Tabby'].includes(inv?.selectedPaymentMethod)
+      ? inv.selectedPaymentMethod
+      : 'PayTabs';
+    const res = await paymentLinkShareService.generateOrRetrieveLink({
+      invoiceId: inv._id,
+      provider,
+      reuseExisting: true,
+    });
+    const linkDoc = res.data?.data?.paymentLink || null;
+    if (linkDoc) setActiveShareLink(linkDoc);
+    return linkDoc;
+  };
+
+  const handleCopyInvoiceLink = async (inv) => {
+    setSharingBusyKey(`copy:${inv._id}`);
+    try {
+      const linkDoc =
+        inv?.paymentUrl
+          ? { paymentUrl: inv.paymentUrl, ...inv.paymentLink }
+          : await resolveOrCreateInvoiceShareLink(inv);
+      const url = linkDoc?.paymentUrl || inv?.paymentUrl;
+      if (!url) throw new Error('Unable to generate payment link.');
+      await navigator.clipboard.writeText(url);
+      toast.success('Payment link copied to clipboard!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Could not copy payment link');
+    } finally {
+      setSharingBusyKey('');
+    }
+  };
+
+  const handleShareInvoiceEmail = async (inv) => {
+    setSharingBusyKey(`email:${inv._id}`);
+    try {
+      const linkDoc = await resolveOrCreateInvoiceShareLink(inv);
+      if (!linkDoc?._id) throw new Error('Payment link ID unavailable.');
+      const res = await paymentLinkShareService.shareByEmail({
+        invoiceId: inv._id,
+        paymentLinkId: linkDoc._id,
+      });
+      toast.success(res.data?.message || 'Payment link sent via Email!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Email dispatch failed');
+    } finally {
+      setSharingBusyKey('');
+    }
+  };
+
+  const handleShareInvoiceWhatsApp = async (inv) => {
+    setSharingBusyKey(`wa:${inv._id}`);
+    try {
+      const linkDoc = await resolveOrCreateInvoiceShareLink(inv);
+      if (!linkDoc?._id) throw new Error('Payment link ID unavailable.');
+      const res = await paymentLinkShareService.shareByWhatsApp({
+        invoiceId: inv._id,
+        paymentLinkId: linkDoc._id,
+        deliveryMode: 'prepare_only',
+      });
+      const waShareUrl = res.data?.data?.waShareUrl;
+      if (waShareUrl) {
+        window.open(waShareUrl, '_blank', 'noopener,noreferrer');
+      }
+      toast.success('WhatsApp payment share prepared!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'WhatsApp share failed');
+    } finally {
+      setSharingBusyKey('');
     }
   };
 
@@ -642,14 +843,24 @@ export default function Invoices() {
                               </button>
 
                               {hasPermission('finance:invoices:update') && (
-                                <button
-                                  disabled={sendingReminderId === inv._id}
-                                  onClick={() => handleSendReminder(inv._id)}
-                                  className="rounded-lg bg-amber-50 p-2 text-amber-600 hover:bg-amber-100 disabled:opacity-50 transition-colors"
-                                  title="Send Payment Reminder"
-                                >
-                                  <Send className={`h-4 w-4 ${sendingReminderId === inv._id ? 'animate-pulse' : ''}`} />
-                                </button>
+                                <>
+                                  <button
+                                    disabled={sharingBusyKey === `copy:${inv._id}`}
+                                    onClick={() => handleCopyInvoiceLink(inv)}
+                                    className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-tide/10 hover:text-tide disabled:opacity-50 transition-colors"
+                                    title="Copy Payment Link"
+                                  >
+                                    <Copy className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    disabled={sendingReminderId === inv._id}
+                                    onClick={() => handleSendReminder(inv._id)}
+                                    className="rounded-lg bg-amber-50 p-2 text-amber-600 hover:bg-amber-100 disabled:opacity-50 transition-colors"
+                                    title="Send Payment Reminder"
+                                  >
+                                    <Send className={`h-4 w-4 ${sendingReminderId === inv._id ? 'animate-pulse' : ''}`} />
+                                  </button>
+                                </>
                               )}
                             </>
                           )}
@@ -713,11 +924,64 @@ export default function Invoices() {
                   >
                     <Printer className="h-4 w-4" /> Print Invoice
                   </button>
-                  <button onClick={() => setShowDetailModal(false)} className="text-slate-400 hover:text-slate-600 no-print ml-2">
+                  {selectedInvoice.balanceDue > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={sharingBusyKey === `copy:${selectedInvoice._id}`}
+                        onClick={() => handleCopyInvoiceLink(selectedInvoice)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 no-print transition"
+                      >
+                        <Copy className="h-3.5 w-3.5 text-tide" /> Copy Payment Link
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sharingBusyKey === `email:${selectedInvoice._id}`}
+                        onClick={() => handleShareInvoiceEmail(selectedInvoice)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700 hover:bg-sky-100 border border-sky-200 no-print transition"
+                      >
+                        <Mail className="h-3.5 w-3.5" /> Send via Email
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sharingBusyKey === `wa:${selectedInvoice._id}`}
+                        onClick={() => handleShareInvoiceWhatsApp(selectedInvoice)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 border border-emerald-200 no-print transition"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> Send via WhatsApp
+                      </button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => {
+                      setShowDetailModal(false);
+                      setActiveShareLink(null);
+                    }}
+                    className="text-slate-400 hover:text-slate-600 no-print ml-2"
+                  >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
               </div>
+
+              {(activeShareLink?.paymentUrl || selectedInvoice.paymentUrl) && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-tide/20 bg-tide/5 px-4 py-2.5 text-xs no-print">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Link2 className="h-4 w-4 text-tide shrink-0" />
+                    <span className="font-semibold text-marine">Payment Link:</span>
+                    <span className="truncate font-mono text-slate-700 max-w-md">
+                      {activeShareLink?.paymentUrl || selectedInvoice.paymentUrl}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyInvoiceLink(selectedInvoice)}
+                    className="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-tide hover:bg-slate-50"
+                  >
+                    Copy
+                  </button>
+                </div>
+              )}
 
               {/* Printable Invoice Sheet matching reference specifications */}
               <div id="printable-invoice" className="printable-document mt-6 p-8 bg-white text-slate-800 font-sans leading-relaxed border border-slate-200 rounded-xl">
@@ -844,7 +1108,7 @@ export default function Invoices() {
                           <td className="py-3 text-right text-emerald-600">
                             {item.discount?.amount > 0 ? `-${formatAED(item.discount.amount)}` : '—'}
                           </td>
-                          <td className="py-3 text-right">{item.taxRate !== undefined ? `${item.taxRate}%` : '5%'}</td>
+                          <td className="py-3 text-right">{item.taxRate !== undefined ? `${item.taxRate}%` : `${selectedInvoice.taxRate ?? 0}%`}</td>
                           <td className="py-3 text-right font-bold text-slate-900">{formatAED(item.amount)}</td>
                         </tr>
                       ))}
@@ -872,9 +1136,21 @@ export default function Invoices() {
                       </div>
                     )}
                     <div className="flex justify-between text-slate-600">
-                      <span>Taxes (VAT {selectedInvoice.taxRate || 5}%):</span>
+                      <span>Taxes (VAT {selectedInvoice.taxRate ?? 0}%):</span>
                       <span className="font-bold text-slate-900">{formatAED(selectedInvoice.taxAmount)}</span>
                     </div>
+                    {Number(selectedInvoice.appliedCreditAmount || 0) > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Wallet Credit Applied:</span>
+                        <span className="font-bold">-{formatAED(selectedInvoice.appliedCreditAmount)}</span>
+                      </div>
+                    )}
+                    {selectedInvoice.selectedPaymentMethod && (
+                      <div className="flex justify-between text-slate-600">
+                        <span>Payment Method:</span>
+                        <span className="font-semibold text-marine">{selectedInvoice.selectedPaymentMethod}</span>
+                      </div>
+                    )}
                     {selectedInvoice.roundingAdjustment !== 0 && selectedInvoice.roundingAdjustment !== undefined && (
                       <div className="flex justify-between text-slate-600">
                         <span>Rounded off:</span>
@@ -1208,12 +1484,32 @@ export default function Invoices() {
                               )}
 
                               {item.showTax && (
-                                <div className="flex items-center gap-2 rounded-lg bg-amber-50/70 p-2 border border-amber-100">
-                                  <span className="text-[11px] font-semibold text-amber-800">Tax Rate (%):</span>
+                                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50/70 p-2 border border-amber-100">
+                                  <span className="text-[11px] font-semibold text-amber-800">Tax:</span>
+                                  {activeTaxConfigs.length > 0 && (
+                                    <select
+                                      value={selectedTaxConfigId}
+                                      onChange={(e) => {
+                                        const cid = e.target.value;
+                                        setSelectedTaxConfigId(cid);
+                                        const tc = activeTaxConfigs.find((c) => c._id === cid);
+                                        handleLineItemFieldChange(index, 'taxRate', tc ? Number(tc.taxRate) : 0);
+                                      }}
+                                      className="rounded border border-amber-200 bg-white px-2 py-0.5 text-xs text-amber-900"
+                                    >
+                                      <option value="">0% (No Tax)</option>
+                                      {activeTaxConfigs.map((tc) => (
+                                        <option key={tc._id} value={tc._id}>
+                                          {tc.taxName} ({tc.taxRate}%)
+                                        </option>
+                                      ))}
+                                    </select>
+                                  )}
                                   <input
                                     type="number"
                                     min="0"
                                     max="100"
+                                    step="0.01"
                                     value={item.taxRate}
                                     onChange={(e) => handleLineItemFieldChange(index, 'taxRate', e.target.value)}
                                     className="w-16 rounded border border-amber-200 bg-white px-2 py-0.5 text-xs text-amber-900"
@@ -1225,6 +1521,7 @@ export default function Invoices() {
                                     type="button"
                                     onClick={() => handleToggleItemOption(index, 'showTax')}
                                     className="text-amber-500 hover:text-rose-500 ml-auto"
+                                    title="Remove tax from item"
                                   >
                                     <X className="h-3.5 w-3.5" />
                                   </button>
@@ -1385,9 +1682,96 @@ export default function Invoices() {
                     </div>
 
                     <div className="border-t border-slate-200 pt-2 flex justify-between items-center">
-                      <span className="text-sm font-bold text-slate-900">Total</span>
+                      <span className="text-sm font-bold text-slate-900">Invoice Total</span>
                       <span className="text-base font-bold text-marine">{formatAED(formGrandTotal)}</span>
                     </div>
+
+                    {/* Section 4.2 & 4.3: Student Credit Wallet Balance & Application */}
+                    {selectedStudent && (
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-bold text-emerald-900">
+                            <Wallet className="h-3.5 w-3.5 text-emerald-700" />
+                            Student Credit Wallet
+                          </span>
+                          <span className="font-mono font-bold text-emerald-800">
+                            {loadingWallet ? 'Checking...' : `${formatAED(availableCredit)} Available`}
+                          </span>
+                        </div>
+                        {availableCredit > 0 && (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              min="0"
+                              max={Math.min(availableCredit, formGrandTotal)}
+                              step="0.01"
+                              placeholder="Apply Credit (AED)"
+                              value={applyCreditAmount}
+                              onChange={(e) => setApplyCreditAmount(e.target.value)}
+                              className="flex-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setApplyCreditAmount(
+                                  String(Math.min(availableCredit, formGrandTotal).toFixed(2))
+                                )
+                              }
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                            >
+                              Apply Max
+                            </button>
+                          </div>
+                        )}
+                        {requestedCredit > 0 && (
+                          <div className="flex justify-between text-xs font-bold text-emerald-900 border-t border-emerald-200 pt-1.5">
+                            <span>Net Payable After Credit:</span>
+                            <span>{formatAED(formNetPayable)}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Section 1.4: Payment Method & Payment Link Generation */}
+                    {formNetPayable > 0 && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                        <label className="block text-xs font-bold text-slate-700">
+                          Payment Method Selection (for Payment Link)
+                        </label>
+                        <select
+                          value={selectedPaymentMethod}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSelectedPaymentMethod(val);
+                            const matched = paymentMethods.find(
+                              (m) => m.paymentMethodName === val
+                            );
+                            setPaymentMethodConfigId(matched?._id || '');
+                          }}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-tide focus:outline-none"
+                        >
+                          <option value="">None / Pay Later</option>
+                          {(paymentMethods.length > 0
+                            ? paymentMethods.map((m) => m.paymentMethodName)
+                            : ['PayTabs', 'TotalPay', 'Tabby']
+                          ).map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                        {selectedPaymentMethod && (
+                          <label className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={generatePaymentLink}
+                              onChange={(e) => setGeneratePaymentLink(e.target.checked)}
+                            />
+                            Generate shareable {selectedPaymentMethod} payment link upon creation
+                          </label>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 

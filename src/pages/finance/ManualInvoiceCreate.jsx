@@ -42,9 +42,9 @@ function fromCents(cents) {
 
 export default function ManualInvoiceCreate() {
   const [config, setConfig] = useState({
-    defaultTaxRate: 5,
-    taxLabel: 'UAE VAT (5%)',
-    approvedTaxRates: [0, 5],
+    defaultTaxRate: 0,
+    taxLabel: 'No Active Tax (0%)',
+    approvedTaxRates: [0],
     currency: 'AED',
     invoicePrefix: 'AFA-',
     suggestedInvoiceNumber: '',
@@ -72,7 +72,7 @@ export default function ManualInvoiceCreate() {
   );
   const [paymentTerms, setPaymentTerms] = useState('Net 15 Days');
   const [branchId, setBranchId] = useState('');
-  const [taxRate, setTaxRate] = useState(5);
+  const [taxRate, setTaxRate] = useState(0);
   const [taxConfigs, setTaxConfigs] = useState([]);
   const [selectedTaxConfigId, setSelectedTaxConfigId] = useState('');
   const [isTaxExempt, setIsTaxExempt] = useState(false);
@@ -113,7 +113,7 @@ export default function ManualInvoiceCreate() {
         const cfg = cfgRes.data?.data;
         if (cfg) {
           setConfig(cfg);
-          setTaxRate(cfg.defaultTaxRate ?? 5);
+          setTaxRate(cfg.defaultTaxRate ?? 0);
           setInvoiceNumber(cfg.suggestedInvoiceNumber || '');
         }
         setPrograms(progRes.data?.data?.programs || []);
@@ -932,11 +932,11 @@ export default function ManualInvoiceCreate() {
                           setSelectedTaxConfigId(cid);
                           const matched = taxConfigs.find((c) => c._id === cid);
                           if (matched) setTaxRate(Number(matched.taxRate));
-                          else setTaxRate(config.defaultTaxRate ?? 5);
+                          else setTaxRate(0);
                         }}
                         className="input-field text-xs w-48 py-1"
                       >
-                        <option value="">Default Setting ({config.defaultTaxRate ?? 5}%)</option>
+                        <option value="">No Tax (0%)</option>
                         {taxConfigs.map((tc) => (
                           <option key={tc._id} value={tc._id}>
                             {tc.taxName} ({tc.taxCode} — {tc.taxRate}%)
@@ -954,9 +954,9 @@ export default function ManualInvoiceCreate() {
                         onChange={(e) => setTaxRate(Number(e.target.value))}
                         className="input-field text-sm w-36 py-1"
                       >
-                        {(config.approvedTaxRates || [5, 0]).map((rate) => (
+                        {(config.approvedTaxRates || [0]).map((rate) => (
                           <option key={rate} value={rate}>
-                            {rate === 0 ? '0% (Tax Exempt)' : `${rate}% UAE VAT`}
+                            {rate === 0 ? '0% (No Tax / Exempt)' : `${rate}% Tax`}
                           </option>
                         ))}
                       </select>

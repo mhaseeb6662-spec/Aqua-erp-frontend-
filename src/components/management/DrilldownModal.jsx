@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Search, FileText, Download, ExternalLink, Filter } from 'lucide-react';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import TransactionReferenceLink from '../finance/TransactionReferenceLink';
 
 export default function DrilldownModal({ isOpen, onClose, metricType, title, filters = {} }) {
   const [data, setData] = useState([]);
@@ -145,7 +146,39 @@ export default function DrilldownModal({ isOpen, onClose, metricType, title, fil
                   {filteredData.map((item, idx) => (
                     <tr key={item._id || idx} className="hover:bg-slate-50/80 transition">
                       <td className="py-3 font-mono font-bold text-marine">
-                        {item.invoiceNumber || item.bookingId || item.incidentId || item.registrationNumber || String(item._id).slice(-6)}
+                        {item.invoiceNumber ? (
+                          <TransactionReferenceLink
+                            type="invoice"
+                            value={item.invoiceNumber}
+                            targetId={item._id}
+                          />
+                        ) : item.refundId ? (
+                          <TransactionReferenceLink
+                            type="refund"
+                            value={item.refundId}
+                            targetId={item._id}
+                          />
+                        ) : item.transactionId ? (
+                          <div className="flex flex-col gap-0.5">
+                            <TransactionReferenceLink
+                              type="payment"
+                              value={item.transactionId}
+                              targetId={item._id}
+                            />
+                            {item.invoice?.invoiceNumber && (
+                              <span className="text-[10px] text-slate-500">
+                                Inv:{' '}
+                                <TransactionReferenceLink
+                                  type="invoice"
+                                  value={item.invoice.invoiceNumber}
+                                  targetId={item.invoice._id}
+                                />
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          item.bookingId || item.incidentId || item.registrationNumber || String(item._id).slice(-6)
+                        )}
                       </td>
                       <td className="py-3 font-semibold text-slate-700">
                         {item.customer?.fullName || item.student?.fullName || item.reportedBy?.fullName || item.assignedTo?.fullName || item.name || '—'}

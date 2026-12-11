@@ -66,7 +66,7 @@ export default function InvoiceEdit() {
   const [dueDate, setDueDate] = useState('');
   const [paymentTerms, setPaymentTerms] = useState('Net 15 Days');
   const [notes, setNotes] = useState('');
-  const [taxRate, setTaxRate] = useState(5);
+  const [taxRate, setTaxRate] = useState(0);
   const [taxConfigs, setTaxConfigs] = useState([]);
   const [selectedTaxConfigId, setSelectedTaxConfigId] = useState('');
   const [discount, setDiscount] = useState('0');
@@ -131,7 +131,7 @@ export default function InvoiceEdit() {
           setDueDate(inv.dueDate ? new Date(inv.dueDate).toISOString().slice(0, 10) : '');
           setPaymentTerms(inv.paymentTerms || 'Net 15 Days');
           setNotes(inv.notes || '');
-          setTaxRate(Number(inv.taxRate ?? 5));
+          setTaxRate(Number(inv.taxRate ?? 0));
           setDiscount(String(inv.discount ?? 0));
           setLineItems(
             (inv.lineItems || []).map((it, idx) => ({
@@ -487,10 +487,14 @@ export default function InvoiceEdit() {
                             setSelectedTaxConfigId(cid);
                             const found = taxConfigs.find((c) => c._id === cid);
                             if (found) setTaxRate(Number(found.taxRate));
+                            else setTaxRate(0);
                           }}
                           className="input-field text-sm disabled:bg-slate-100"
                         >
-                          <option value="">Keep / Custom Approved ({taxRate}%)</option>
+                          <option value="">No Tax / Remove Tax (0%)</option>
+                          {Number(taxRate) > 0 && !taxConfigs.some((c) => Number(c.taxRate) === Number(taxRate)) && (
+                            <option value="__existing__">Keep Existing Rate ({taxRate}%)</option>
+                          )}
                           {taxConfigs.map((tc) => (
                             <option key={tc._id} value={tc._id}>
                               {tc.taxName} ({tc.taxCode} — {tc.taxRate}%)
@@ -504,8 +508,10 @@ export default function InvoiceEdit() {
                           onChange={(e) => setTaxRate(Number(e.target.value))}
                           className="input-field text-sm disabled:bg-slate-100"
                         >
-                          <option value={5}>5% UAE VAT</option>
-                          <option value={0}>0% Tax Exempt</option>
+                          <option value={0}>0% Tax Exempt / Removed</option>
+                          {Number(invoice?.taxRate || 0) > 0 && (
+                            <option value={Number(invoice.taxRate)}>{invoice.taxRate}% (Existing)</option>
+                          )}
                         </select>
                       )}
                     </div>

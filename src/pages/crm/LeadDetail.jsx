@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Mail, Phone, UserCheck, Sparkles, Plus, MessageSquarePlus, Pencil } from 'lucide-react';
+import { ArrowLeft, Mail, Phone, UserCheck, Sparkles, Plus, MessageSquarePlus, Pencil, Link2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import Loader from '../../components/common/Loader';
@@ -13,6 +13,7 @@ import FollowUpFormModal from '../../components/crm/FollowUpFormModal';
 import FollowUpList from '../../components/crm/FollowUpList';
 import ActivityTimeline from '../../components/crm/ActivityTimeline';
 import LogInteractionModal from '../../components/crm/LogInteractionModal';
+import PaymentLinkModal from '../../components/crm/PaymentLinkModal';
 import leadService from '../../services/leadService';
 import followUpService from '../../services/followUpService';
 import activityService from '../../services/activityService';
@@ -37,6 +38,7 @@ export default function LeadDetail() {
   const [followUpOpen, setFollowUpOpen] = useState(false);
   const [editingFollowUp, setEditingFollowUp] = useState(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [payLinkOpen, setPayLinkOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,6 +127,11 @@ export default function LeadDetail() {
               {hasPermission('crm:leads:assign') && (
                 <button className="btn-secondary flex-1" onClick={() => setAssignOpen(true)}>
                   <UserCheck className="h-4 w-4" /> {lead.assignedTo ? 'Reassign' : 'Assign'}
+                </button>
+              )}
+              {hasPermission('finance:payments:create') && !isClosed && (
+                <button className="btn-secondary flex-1" onClick={() => setPayLinkOpen(true)}>
+                  <Link2 className="h-4 w-4 text-tide" /> Send Payment Link
                 </button>
               )}
               {hasPermission('crm:leads:convert') && !isClosed && (
@@ -226,6 +233,16 @@ export default function LeadDetail() {
         onSaved={() => { setLogOpen(false); load(); }}
         entityType="lead"
         entityId={id}
+      />
+      <PaymentLinkModal
+        open={payLinkOpen}
+        onClose={() => setPayLinkOpen(false)}
+        onSaved={() => load()}
+        leadId={lead._id}
+        customerId={lead.convertedToCustomer?._id || lead.convertedToCustomer || null}
+        recipientEmail={lead.email || ''}
+        recipientPhone={lead.phone || ''}
+        recipientName={lead.fullName || ''}
       />
     </DashboardLayout>
   );

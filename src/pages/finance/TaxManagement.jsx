@@ -12,6 +12,7 @@ import {
   Power,
   Search,
   ShieldCheck,
+  Trash2,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -158,6 +159,26 @@ export default function TaxManagement() {
       await loadConfigs();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to change tax status');
+    }
+  };
+
+  const handleDeleteConfig = async (cfg) => {
+    const confirmed = window.confirm(
+      `Permanently remove tax configuration "${cfg.taxName} (${cfg.taxCode} — ${cfg.taxRate}%)"? Historical invoices remain preserved.`
+    );
+    if (!confirmed) return;
+    try {
+      await taxManagementService.deleteConfig(cfg._id, {
+        reason: `Removed tax ${cfg.taxCode} via Tax Management`,
+      });
+      toast.success(`Tax configuration "${cfg.taxCode}" permanently removed.`);
+      if (calcTaxConfigId === cfg._id) {
+        setCalcTaxConfigId('');
+        setCalcResult(null);
+      }
+      await loadConfigs();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete tax configuration');
     }
   };
 
@@ -373,6 +394,15 @@ export default function TaxManagement() {
                             >
                               <History className="w-3.5 h-3.5" />
                               History
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteConfig(cfg)}
+                              className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-xs font-medium text-rose-700 hover:bg-rose-100 inline-flex items-center gap-1"
+                              title="Remove tax permanently"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
                             </button>
                           </div>
                         </td>

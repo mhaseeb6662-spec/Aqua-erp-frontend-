@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   X, Clock, MapPin, GraduationCap, Search, Trash2, Pencil,
   CheckCircle2, XCircle, MoreVertical, UserPlus, BookOpen, Sparkles, Users, CreditCard, Ship, School, Bus,
@@ -30,6 +30,7 @@ export default function CalendarEventDetailPanel({
   canUpdate,
   canDelete,
 }) {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('enrolled');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -524,13 +525,23 @@ export default function CalendarEventDetailPanel({
                             {!reg.invoice && activeTab === 'enrolled' && canUpdate && (
                               <button
                                 type="button"
-                                disabled={generatingInvoiceId === reg._id}
-                                onClick={() => handleGenerateInvoice(reg._id)}
-                                className="flex items-center gap-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-2 py-0.5 text-[10px] font-bold transition-colors"
-                                title="Generate official program invoice"
+                                onClick={() => {
+                                  const sId = reg.student?._id || reg.student || '';
+                                  const pId = event?.program?._id || event?.program || '';
+                                  const qs = new URLSearchParams({
+                                    openCreate: '1',
+                                    ...(sId ? { studentId: String(sId) } : {}),
+                                    ...(pId ? { programId: String(pId) } : {}),
+                                    ...(event?._id ? { calendarEventId: String(event._id) } : {}),
+                                    ...(reg._id ? { registrationId: String(reg._id) } : {}),
+                                  });
+                                  navigate(`/finance/invoices?${qs.toString()}`);
+                                }}
+                                className="flex items-center gap-1 rounded-md bg-tide hover:bg-tide-dark text-white px-2.5 py-0.5 text-[10px] font-bold shadow-2xs transition-colors"
+                                title="Manually create an invoice for this enrolled student"
                               >
                                 <Receipt className="h-3 w-3" />
-                                {generatingInvoiceId === reg._id ? 'Generating...' : 'Generate Invoice'}
+                                Create Invoice
                               </button>
                             )}
                           </div>

@@ -3,6 +3,7 @@ import DashboardLayout from '../../components/layout/DashboardLayout';
 import ManagementFilterBar from '../../components/management/ManagementFilterBar';
 import KpiCard from '../../components/management/KpiCard';
 import DrilldownModal from '../../components/management/DrilldownModal';
+import TransactionReferenceLink from '../../components/finance/TransactionReferenceLink';
 import managementService from '../../services/managementService';
 import toast from 'react-hot-toast';
 import {
@@ -238,7 +239,13 @@ export default function RevenueAnalytics() {
                 <tbody className="divide-y divide-slate-100">
                   {(data?.recentInvoices || []).map((inv) => (
                     <tr key={inv._id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-2.5 font-mono font-bold text-marine">{inv.invoiceNumber}</td>
+                      <td className="py-2.5 font-mono font-bold text-marine">
+                        <TransactionReferenceLink
+                          type="invoice"
+                          value={inv.invoiceNumber}
+                          targetId={inv._id}
+                        />
+                      </td>
                       <td className="py-2.5 font-semibold text-slate-700">{inv.customer?.fullName || '—'}</td>
                       <td className="py-2.5 text-slate-600">{inv.program?.title || '—'}</td>
                       <td className="py-2.5 text-slate-500">{inv.branch?.name || 'All'}</td>
