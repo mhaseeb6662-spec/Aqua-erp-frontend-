@@ -129,7 +129,7 @@ export default function StudentFormModal({ open, onClose, onSaved, student = nul
   // Fetch programs and branches for dropdowns
   useEffect(() => {
     if (open) {
-      api.get('/programs')
+      api.get('/programs?summary=true')
         .then(res => setPrograms(res.data.data || []))
         .catch(() => {});
       api.get('/branches')

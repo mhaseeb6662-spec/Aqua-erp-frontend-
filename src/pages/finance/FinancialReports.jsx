@@ -123,7 +123,7 @@ export default function FinancialReports() {
     try {
       const [bRes, pRes] = await Promise.all([
         api.get('/branches'),
-        portalService.getPrograms().catch(() => ({ data: { data: [] } })),
+        portalService.getPrograms({ summary: 'true' }).catch(() => ({ data: { data: [] } })),
       ]);
       setBranches(bRes.data.data || []);
       setPrograms(pRes.data?.data || []);

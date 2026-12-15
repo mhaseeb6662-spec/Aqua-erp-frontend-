@@ -142,7 +142,7 @@ export default function MembershipDashboard() {
 
   useEffect(() => {
     portalService
-      .getPrograms()
+      .getPrograms({ summary: 'true' })
       .then((res) => setPrograms(res.data?.data || []))
       .catch(() => {});
   }, []);

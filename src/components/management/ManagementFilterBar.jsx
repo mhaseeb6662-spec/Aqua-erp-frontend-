@@ -112,7 +112,7 @@ export default function ManagementFilterBar({
 
         const reqs = [];
         if (needBranches) reqs.push(api.get('/branches').then((r) => ({ type: 'branches', data: r?.data?.data || [] })));
-        if (needPrograms) reqs.push(api.get('/programs').then((r) => ({ type: 'programs', data: r?.data?.data || [] })));
+        if (needPrograms) reqs.push(api.get('/programs?summary=true').then((r) => ({ type: 'programs', data: r?.data?.data || [] })));
 
         if (reqs.length > 0) {
           const results = await Promise.all(reqs);

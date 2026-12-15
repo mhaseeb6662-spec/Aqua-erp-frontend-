@@ -57,7 +57,7 @@ export default function MembershipsList() {
 
   useEffect(() => {
     portalService
-      .getPrograms()
+      .getPrograms({ summary: 'true' })
       .then((res) => setPrograms(res.data?.data || []))
       .catch(() => {});
   }, []);

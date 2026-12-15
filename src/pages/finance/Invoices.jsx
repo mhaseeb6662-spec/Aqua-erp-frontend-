@@ -107,7 +107,7 @@ export default function Invoices() {
     try {
       const [uRes, pRes, bRes, cRes, taxRes, pmRes] = await Promise.all([
         userService.getUsers({ limit: 100 }),
-        portalService.getPrograms(),
+        portalService.getPrograms({ summary: 'true' }),
         portalService.getBranches(),
         customerService.getCustomers({ limit: 50 }),
         taxManagementService.getConfigs({ status: 'Active' }).catch(() => ({ data: { data: { configurations: [] } } })),

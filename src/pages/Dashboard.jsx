@@ -72,7 +72,7 @@ export default function Dashboard() {
         }
         if (hasPermission('portal:programs:view')) {
           tasks.push(
-            portalService.getPrograms().then(({ data }) => ({ programs: data.data?.length ?? 0 }))
+            portalService.getPrograms({ summary: 'true' }).then(({ data }) => ({ programs: data.data?.length ?? 0 }))
           );
         }
         if (hasPermission('portal:branches:view')) {

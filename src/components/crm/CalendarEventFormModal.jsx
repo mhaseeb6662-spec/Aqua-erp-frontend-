@@ -80,7 +80,7 @@ export default function CalendarEventFormModal({
 
   // Load programs, branches, and boats
   useEffect(() => {
-    portalService.getPrograms({ activeOnly: 'true' })
+    portalService.getPrograms({ activeOnly: 'true', summary: 'true' })
       .then(({ data }) => setProgramsList(data.data || []))
       .catch(() => {});
     portalService.getBranches()

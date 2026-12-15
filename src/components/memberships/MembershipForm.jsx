@@ -87,7 +87,7 @@ export default function MembershipForm({ mode = 'create', initialData = null }) 
     const loadPrograms = async () => {
       setLoadingPrograms(true);
       try {
-        const res = await portalService.getPrograms();
+        const res = await portalService.getPrograms({ summary: 'true' });
         if (mounted) {
           setAllPrograms(res.data?.data || []);
         }
