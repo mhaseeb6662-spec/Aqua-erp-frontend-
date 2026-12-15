@@ -1,124 +1,126 @@
+import { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 
-// Auth & Core
+// Core eager routes & wrappers
 import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
-import Dashboard from './pages/Dashboard';
-import Users from './pages/Users';
-import Roles from './pages/Roles';
 import Unauthorized from './pages/Unauthorized';
 import NotFound from './pages/NotFound';
-import Integrations from './pages/Integrations';
-import PrivacyPolicy from './pages/PrivacyPolicy';
-
 import ProtectedRoute from './components/common/ProtectedRoute';
 
-// CRM
-import Leads from './pages/crm/Leads';
-import LeadDetail from './pages/crm/LeadDetail';
-import Pipeline from './pages/crm/Pipeline';
-import Customers from './pages/crm/Customers';
-import CustomerDetail from './pages/crm/CustomerDetail';
-import SalesTeam from './pages/crm/SalesTeam';
-import SalesPerformance from './pages/crm/SalesPerformance';
-import CalendarPage from './pages/crm/Calendar';
+// Auth & Core (Lazy)
+const Register = lazy(() => import('./pages/Register'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Users = lazy(() => import('./pages/Users'));
+const Roles = lazy(() => import('./pages/Roles'));
+const Integrations = lazy(() => import('./pages/Integrations'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 
-// Coach
-import CoachDashboard from './pages/coach/CoachDashboard';
-import CoachMyCertifications from './pages/coach/CoachMyCertifications';
-import CoachSessionDetail from './pages/coach/CoachSessionDetail';
-import CoachSessions from './pages/coach/CoachSessions';
-import CoachStudents from './pages/coach/CoachStudents';
+// CRM (Lazy)
+const Leads = lazy(() => import('./pages/crm/Leads'));
+const LeadDetail = lazy(() => import('./pages/crm/LeadDetail'));
+const Pipeline = lazy(() => import('./pages/crm/Pipeline'));
+const Customers = lazy(() => import('./pages/crm/Customers'));
+const CustomerDetail = lazy(() => import('./pages/crm/CustomerDetail'));
+const SalesTeam = lazy(() => import('./pages/crm/SalesTeam'));
+const SalesPerformance = lazy(() => import('./pages/crm/SalesPerformance'));
+const CalendarPage = lazy(() => import('./pages/crm/Calendar'));
 
-// Finance
-import FinanceDashboard from './pages/finance/FinanceDashboard';
-import FinancialReports from './pages/finance/FinancialReports';
-import Invoices from './pages/finance/Invoices';
-import ManualInvoiceCreate from './pages/finance/ManualInvoiceCreate';
-import InvoiceEdit from './pages/finance/InvoiceEdit';
-import TaxManagement from './pages/finance/TaxManagement';
-import PaymentMethodSelection from './pages/finance/PaymentMethodSelection';
-import PaymentLinkSharing from './pages/finance/PaymentLinkSharing';
-import LeadPaymentAutomation from './pages/finance/LeadPaymentAutomation';
-import MultiProgramRevenueReports from './pages/finance/MultiProgramRevenueReports';
-import OutstandingPayments from './pages/finance/OutstandingPayments';
-import PaymentsTracking from './pages/finance/PaymentsTracking';
-import ReceiptsManagement from './pages/finance/ReceiptsManagement';
-import RefundsManagement from './pages/finance/RefundsManagement';
-import RefundPdfDocuments from './pages/finance/RefundPdfDocuments';
-import TransactionReferenceDetail from './pages/finance/TransactionReferenceDetail';
-import TransactionTraceability from './pages/finance/TransactionTraceability';
+// Coach (Lazy)
+const CoachDashboard = lazy(() => import('./pages/coach/CoachDashboard'));
+const CoachMyCertifications = lazy(() => import('./pages/coach/CoachMyCertifications'));
+const CoachSessionDetail = lazy(() => import('./pages/coach/CoachSessionDetail'));
+const CoachSessions = lazy(() => import('./pages/coach/CoachSessions'));
+const CoachStudents = lazy(() => import('./pages/coach/CoachStudents'));
 
-// Operations
-import OperationsDashboard from './pages/operations/OperationsDashboard';
-import FleetManagement from './pages/operations/FleetManagement';
-import IncidentReports from './pages/operations/IncidentReports';
-import EquipmentInventory from './pages/operations/EquipmentInventory';
+// Finance (Lazy)
+const FinanceDashboard = lazy(() => import('./pages/finance/FinanceDashboard'));
+const FinancialReports = lazy(() => import('./pages/finance/FinancialReports'));
+const Invoices = lazy(() => import('./pages/finance/Invoices'));
+const ManualInvoiceCreate = lazy(() => import('./pages/finance/ManualInvoiceCreate'));
+const InvoiceEdit = lazy(() => import('./pages/finance/InvoiceEdit'));
+const TaxManagement = lazy(() => import('./pages/finance/TaxManagement'));
+const PaymentMethodSelection = lazy(() => import('./pages/finance/PaymentMethodSelection'));
+const PaymentLinkSharing = lazy(() => import('./pages/finance/PaymentLinkSharing'));
+const LeadPaymentAutomation = lazy(() => import('./pages/finance/LeadPaymentAutomation'));
+const MultiProgramRevenueReports = lazy(() => import('./pages/finance/MultiProgramRevenueReports'));
+const OutstandingPayments = lazy(() => import('./pages/finance/OutstandingPayments'));
+const PaymentsTracking = lazy(() => import('./pages/finance/PaymentsTracking'));
+const ReceiptsManagement = lazy(() => import('./pages/finance/ReceiptsManagement'));
+const RefundsManagement = lazy(() => import('./pages/finance/RefundsManagement'));
+const RefundPdfDocuments = lazy(() => import('./pages/finance/RefundPdfDocuments'));
+const TransactionReferenceDetail = lazy(() => import('./pages/finance/TransactionReferenceDetail'));
+const TransactionTraceability = lazy(() => import('./pages/finance/TransactionTraceability'));
 
-// Management Command Center (Phase 7)
-import ManagementDashboard from './pages/management/ManagementDashboard';
-import RevenueAnalytics from './pages/management/RevenueAnalytics';
-import SalesAnalytics from './pages/management/SalesAnalytics';
-import OperationsAnalytics from './pages/management/OperationsAnalytics';
-import StaffCoachPerformance from './pages/management/StaffCoachPerformance';
-import BranchPerformance from './pages/management/BranchPerformance';
-import ProgramAnalytics from './pages/management/ProgramAnalytics';
-import BusinessKpis from './pages/management/BusinessKpis';
-import ManagementReports from './pages/management/ManagementReports';
-import AuditExplorer from './pages/management/AuditExplorer';
+// Operations (Lazy)
+const OperationsDashboard = lazy(() => import('./pages/operations/OperationsDashboard'));
+const FleetManagement = lazy(() => import('./pages/operations/FleetManagement'));
+const IncidentReports = lazy(() => import('./pages/operations/IncidentReports'));
+const EquipmentInventory = lazy(() => import('./pages/operations/EquipmentInventory'));
 
-// Phase 9 - Reports & Notifications Monitoring
-import NotificationMonitor from './pages/admin/NotificationMonitor';
-import ReportsHub from './pages/reports/ReportsHub';
+// Management Command Center (Lazy)
+const ManagementDashboard = lazy(() => import('./pages/management/ManagementDashboard'));
+const RevenueAnalytics = lazy(() => import('./pages/management/RevenueAnalytics'));
+const SalesAnalytics = lazy(() => import('./pages/management/SalesAnalytics'));
+const OperationsAnalytics = lazy(() => import('./pages/management/OperationsAnalytics'));
+const StaffCoachPerformance = lazy(() => import('./pages/management/StaffCoachPerformance'));
+const BranchPerformance = lazy(() => import('./pages/management/BranchPerformance'));
+const ProgramAnalytics = lazy(() => import('./pages/management/ProgramAnalytics'));
+const BusinessKpis = lazy(() => import('./pages/management/BusinessKpis'));
+const ManagementReports = lazy(() => import('./pages/management/ManagementReports'));
+const AuditExplorer = lazy(() => import('./pages/management/AuditExplorer'));
 
-// Portal
-import Bookings from './pages/portal/Bookings';
-import BranchSelection from './pages/portal/BranchSelection';
-import Documents from './pages/portal/Documents';
-import Notifications from './pages/portal/Notifications';
-import ParentChildren from './pages/portal/ParentChildren';
-import ParentDashboard from './pages/portal/ParentDashboard';
-import ParentPortal from './pages/portal/ParentPortal';
-import ProgramCatalogue from './pages/portal/ProgramCatalogue';
-import Schedule from './pages/portal/Schedule';
-import StudentDashboard from './pages/portal/StudentDashboard';
-import StudentProfile from './pages/portal/StudentProfile';
-import PublicPaymentLinkPage from './pages/portal/PublicPaymentLinkPage';
+// Phase 9 - Reports & Notifications Monitoring (Lazy)
+const NotificationMonitor = lazy(() => import('./pages/admin/NotificationMonitor'));
+const ReportsHub = lazy(() => import('./pages/reports/ReportsHub'));
 
-// Memberships (Addition-Only Module)
-import MembershipDashboard from './pages/memberships/MembershipDashboard';
-import MembershipsList from './pages/memberships/MembershipsList';
-import AddMembership from './pages/memberships/AddMembership';
-import EditMembership from './pages/memberships/EditMembership';
-import MembershipDetails from './pages/memberships/MembershipDetails';
-import MembershipPackagesList from './pages/memberships/MembershipPackagesList';
-import AddMembershipPackage from './pages/memberships/AddMembershipPackage';
-import EditMembershipPackage from './pages/memberships/EditMembershipPackage';
-import MembershipPackageDetails from './pages/memberships/MembershipPackageDetails';
-import MembershipProgress from './pages/memberships/MembershipProgress';
-import AssignmentProgressDetail from './pages/memberships/AssignmentProgressDetail';
-import AssignMembershipPackage from './pages/memberships/AssignMembershipPackage';
-import StudentMembershipView from './pages/memberships/StudentMembershipView';
+// Portal (Lazy)
+const Bookings = lazy(() => import('./pages/portal/Bookings'));
+const BranchSelection = lazy(() => import('./pages/portal/BranchSelection'));
+const Documents = lazy(() => import('./pages/portal/Documents'));
+const Notifications = lazy(() => import('./pages/portal/Notifications'));
+const ParentChildren = lazy(() => import('./pages/portal/ParentChildren'));
+const ParentDashboard = lazy(() => import('./pages/portal/ParentDashboard'));
+const ParentPortal = lazy(() => import('./pages/portal/ParentPortal'));
+const ProgramCatalogue = lazy(() => import('./pages/portal/ProgramCatalogue'));
+const Schedule = lazy(() => import('./pages/portal/Schedule'));
+const StudentDashboard = lazy(() => import('./pages/portal/StudentDashboard'));
+const StudentProfile = lazy(() => import('./pages/portal/StudentProfile'));
+const PublicPaymentLinkPage = lazy(() => import('./pages/portal/PublicPaymentLinkPage'));
 
-// Student Credit Wallet (Addition-Only Module)
-import CreditWalletsList from './pages/creditWallets/CreditWalletsList';
-import CreditWalletDetails from './pages/creditWallets/CreditWalletDetails';
-import AddCreditToWallet from './pages/creditWallets/AddCreditToWallet';
-import CreditTransactionHistory from './pages/creditWallets/CreditTransactionHistory';
-import CreditTransactionDetails from './pages/creditWallets/CreditTransactionDetails';
-import ApplyCreditToInvoice from './pages/creditWallets/ApplyCreditToInvoice';
-import CreditWalletReports from './pages/creditWallets/CreditWalletReports';
+// Memberships (Lazy)
+const MembershipDashboard = lazy(() => import('./pages/memberships/MembershipDashboard'));
+const MembershipsList = lazy(() => import('./pages/memberships/MembershipsList'));
+const AddMembership = lazy(() => import('./pages/memberships/AddMembership'));
+const EditMembership = lazy(() => import('./pages/memberships/EditMembership'));
+const MembershipDetails = lazy(() => import('./pages/memberships/MembershipDetails'));
+const MembershipPackagesList = lazy(() => import('./pages/memberships/MembershipPackagesList'));
+const AddMembershipPackage = lazy(() => import('./pages/memberships/AddMembershipPackage'));
+const EditMembershipPackage = lazy(() => import('./pages/memberships/EditMembershipPackage'));
+const MembershipPackageDetails = lazy(() => import('./pages/memberships/MembershipPackageDetails'));
+const MembershipProgress = lazy(() => import('./pages/memberships/MembershipProgress'));
+const AssignmentProgressDetail = lazy(() => import('./pages/memberships/AssignmentProgressDetail'));
+const AssignMembershipPackage = lazy(() => import('./pages/memberships/AssignMembershipPackage'));
+const StudentMembershipView = lazy(() => import('./pages/memberships/StudentMembershipView'));
 
-// Dedicated Expenses Management (Addition-Only Module)
-import ExpensesList from './pages/expenses/ExpensesList';
-import ExpenseForm from './pages/expenses/ExpenseForm';
-import ExpenseDetails from './pages/expenses/ExpenseDetails';
-import ExpenseCategories from './pages/expenses/ExpenseCategories';
-import ExpenseHistory from './pages/expenses/ExpenseHistory';
-import ExpenseDashboard from './pages/expenses/ExpenseDashboard';
-import ExpenseReports from './pages/expenses/ExpenseReports';
+// Student Credit Wallet (Lazy)
+const CreditWalletsList = lazy(() => import('./pages/creditWallets/CreditWalletsList'));
+const CreditWalletDetails = lazy(() => import('./pages/creditWallets/CreditWalletDetails'));
+const AddCreditToWallet = lazy(() => import('./pages/creditWallets/AddCreditToWallet'));
+const CreditTransactionHistory = lazy(() => import('./pages/creditWallets/CreditTransactionHistory'));
+const CreditTransactionDetails = lazy(() => import('./pages/creditWallets/CreditTransactionDetails'));
+const ApplyCreditToInvoice = lazy(() => import('./pages/creditWallets/ApplyCreditToInvoice'));
+const CreditWalletReports = lazy(() => import('./pages/creditWallets/CreditWalletReports'));
+
+// Dedicated Expenses Management (Lazy)
+const ExpensesList = lazy(() => import('./pages/expenses/ExpensesList'));
+const ExpenseForm = lazy(() => import('./pages/expenses/ExpenseForm'));
+const ExpenseDetails = lazy(() => import('./pages/expenses/ExpenseDetails'));
+const ExpenseCategories = lazy(() => import('./pages/expenses/ExpenseCategories'));
+const ExpenseHistory = lazy(() => import('./pages/expenses/ExpenseHistory'));
+const ExpenseDashboard = lazy(() => import('./pages/expenses/ExpenseDashboard'));
+const ExpenseReports = lazy(() => import('./pages/expenses/ExpenseReports'));
 
 import { useAuth } from './context/AuthContext';
 import { ImagePreviewProvider } from './context/ImagePreviewContext';
@@ -145,6 +147,7 @@ export default function App() {
     <ImagePreviewProvider>
       <TransactionModalProvider>
         <Toaster position="top-right" />
+        <Suspense fallback={<Loader fullScreen label="Loading page..." />}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
@@ -286,6 +289,7 @@ export default function App() {
 
         <Route path="*" element={<NotFound />} />
       </Routes>
+        </Suspense>
       </TransactionModalProvider>
     </ImagePreviewProvider>
   );

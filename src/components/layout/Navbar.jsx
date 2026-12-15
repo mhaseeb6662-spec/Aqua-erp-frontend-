@@ -6,19 +6,36 @@ import portalService from '../../services/portalService';
 import toast from 'react-hot-toast';
 import AcademyLogo from '../common/AcademyLogo';
 
+let unreadCache = { count: 0, fetchedAt: 0, userId: null };
+const UNREAD_CACHE_TTL_MS = 15000;
+
 export default function Navbar({ onMenuClick, title }) {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(() =>
+    unreadCache.userId === user?._id ? unreadCache.count : 0
+  );
   const navigate = useNavigate();
 
   useEffect(() => {
     let isMounted = true;
+    const now = Date.now();
+    if (
+      user?._id &&
+      unreadCache.userId === user._id &&
+      now - unreadCache.fetchedAt < UNREAD_CACHE_TTL_MS
+    ) {
+      setUnreadCount(unreadCache.count);
+      return;
+    }
+
     const fetchUnread = async () => {
       try {
         const res = await portalService.getNotifications();
+        const count = res.data.unreadCount || 0;
+        unreadCache = { count, fetchedAt: Date.now(), userId: user?._id || null };
         if (isMounted) {
-          setUnreadCount(res.data.unreadCount || 0);
+          setUnreadCount(count);
         }
       } catch (err) {
         // silent fallback
@@ -26,7 +43,7 @@ export default function Navbar({ onMenuClick, title }) {
     };
     fetchUnread();
     return () => { isMounted = false; };
-  }, []);
+  }, [user?._id]);
 
   const handleLogout = async () => {
     await logout();

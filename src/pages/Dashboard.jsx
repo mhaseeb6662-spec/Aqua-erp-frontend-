@@ -49,29 +49,47 @@ export default function Dashboard() {
 
     const load = async () => {
       try {
+        const tasks = [];
         if (hasPermission('core:users:view')) {
-          const { data } = await userService.getUsers({ limit: 1 });
-          setStats((s) => ({ ...s, users: data.meta?.total ?? 0 }));
+          tasks.push(
+            userService.getUsers({ limit: 1 }).then(({ data }) => ({ users: data.meta?.total ?? 0 }))
+          );
         }
         if (hasPermission('core:roles:view')) {
-          const { data } = await roleService.getRoles();
-          setStats((s) => ({ ...s, roles: data.data?.length ?? 0 }));
+          tasks.push(
+            roleService.getRoles().then(({ data }) => ({ roles: data.data?.length ?? 0 }))
+          );
         }
         if (hasPermission('crm:leads:view')) {
-          const { data } = await leadService.getLeads({ limit: 1 });
-          setStats((s) => ({ ...s, leads: data.meta?.total ?? 0 }));
+          tasks.push(
+            leadService.getLeads({ limit: 1 }).then(({ data }) => ({ leads: data.meta?.total ?? 0 }))
+          );
         }
         if (hasPermission('crm:customers:view')) {
-          const { data } = await customerService.getCustomers({ limit: 1 });
-          setStats((s) => ({ ...s, customers: data.meta?.total ?? 0 }));
+          tasks.push(
+            customerService.getCustomers({ limit: 1 }).then(({ data }) => ({ customers: data.meta?.total ?? 0 }))
+          );
         }
         if (hasPermission('portal:programs:view')) {
-          const { data } = await portalService.getPrograms();
-          setStats((s) => ({ ...s, programs: data.data?.length ?? 0 }));
+          tasks.push(
+            portalService.getPrograms().then(({ data }) => ({ programs: data.data?.length ?? 0 }))
+          );
         }
         if (hasPermission('portal:branches:view')) {
-          const { data } = await portalService.getBranches();
-          setStats((s) => ({ ...s, branches: data.data?.length ?? 0 }));
+          tasks.push(
+            portalService.getBranches().then(({ data }) => ({ branches: data.data?.length ?? 0 }))
+          );
+        }
+
+        const results = await Promise.allSettled(tasks);
+        const patch = {};
+        for (const r of results) {
+          if (r.status === 'fulfilled' && r.value) {
+            Object.assign(patch, r.value);
+          }
+        }
+        if (Object.keys(patch).length > 0) {
+          setStats((s) => ({ ...s, ...patch }));
         }
       } catch (err) {
         // silently ignore on dashboard widgets

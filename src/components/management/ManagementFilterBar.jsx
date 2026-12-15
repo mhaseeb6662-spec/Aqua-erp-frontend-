@@ -2,6 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { Calendar, RefreshCw, Building, Layers, Check, ChevronDown, Search, X } from 'lucide-react';
 import api from '../../services/api';
 
+let filterDropdownCache = {
+  branches: null,
+  branchesAt: 0,
+  programs: null,
+  programsAt: 0,
+};
+const FILTER_CACHE_TTL_MS = 60000;
+
 export default function ManagementFilterBar({
   filters,
   onFilterChange,
@@ -88,22 +96,44 @@ export default function ManagementFilterBar({
   };
 
   useEffect(() => {
+    let active = true;
     const fetchOptions = async () => {
       try {
+        const now = Date.now();
+        const needBranches = showBranch && (!filterDropdownCache.branches || now - filterDropdownCache.branchesAt > FILTER_CACHE_TTL_MS);
+        const needPrograms = showProgram && (!filterDropdownCache.programs || now - filterDropdownCache.programsAt > FILTER_CACHE_TTL_MS);
+
+        if (showBranch && !needBranches && active) {
+          setBranches(filterDropdownCache.branches);
+        }
+        if (showProgram && !needPrograms && active) {
+          setPrograms(filterDropdownCache.programs);
+        }
+
         const reqs = [];
-        if (showBranch) reqs.push(api.get('/branches'));
-        if (showProgram) reqs.push(api.get('/programs'));
+        if (needBranches) reqs.push(api.get('/branches').then((r) => ({ type: 'branches', data: r?.data?.data || [] })));
+        if (needPrograms) reqs.push(api.get('/programs').then((r) => ({ type: 'programs', data: r?.data?.data || [] })));
 
         if (reqs.length > 0) {
-          const res = await Promise.all(reqs);
-          if (showBranch) setBranches(res[0]?.data?.data || []);
-          if (showProgram) setPrograms(res[showBranch ? 1 : 0]?.data?.data || []);
+          const results = await Promise.all(reqs);
+          for (const item of results) {
+            if (item.type === 'branches') {
+              filterDropdownCache.branches = item.data;
+              filterDropdownCache.branchesAt = Date.now();
+              if (active) setBranches(item.data);
+            } else if (item.type === 'programs') {
+              filterDropdownCache.programs = item.data;
+              filterDropdownCache.programsAt = Date.now();
+              if (active) setPrograms(item.data);
+            }
+          }
         }
       } catch (err) {
         console.error('Failed to load filter dropdowns', err);
       }
     };
     fetchOptions();
+    return () => { active = false; };
   }, [showBranch, showProgram]);
 
   const periodOptions = [
